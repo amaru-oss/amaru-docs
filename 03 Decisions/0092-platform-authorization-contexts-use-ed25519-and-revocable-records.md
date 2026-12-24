@@ -8,7 +8,7 @@ date: 2026-12-19
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0092-platform-authorization-contexts-use-ed25519-and-revocable-records.md
-amended_by: ["0130"]
+amended_by: ["0130", "0134"]
 ---
 
 # 0092. Platform authorization contexts use short-lived Ed25519 signatures and revocable records

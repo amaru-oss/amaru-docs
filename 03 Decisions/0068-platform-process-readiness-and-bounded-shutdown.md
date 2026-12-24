@@ -8,6 +8,7 @@ date: 2026-11-13
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0068-platform-process-readiness-and-bounded-shutdown.md
+amended_by: ["0128"]
 ---
 
 # 0068. Gate Platform process readiness and bound shutdown with one lifecycle owner

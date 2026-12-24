@@ -1,13 +1,14 @@
 ---
 title: Adapt selected prototype auth and discovery helpers for compact installs
 type: adr
-status: accepted
+status: superseded
 owner: Platform
 products: ["platform"]
 date: 2026-11-12
 deciders: Ricardo Lüders (product owner)
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0060-adapt-the-prototype-auth-and-discovery-for-compact-installs.md
+superseded_by: ["0128"]
 ---
 
 # 0060. Adapt selected prototype auth and discovery helpers for compact installs

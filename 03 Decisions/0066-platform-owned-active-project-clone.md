@@ -8,6 +8,7 @@ date: 2026-11-12
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0066-platform-owned-active-project-clone.md
+amended_by: ["0128"]
 ---
 
 # 0066. Persist the active Project clone in Platform state

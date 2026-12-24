@@ -8,6 +8,7 @@ date: 2026-11-13
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0067-public-project-inspection-and-error-mapping.md
+amended_by: ["0128"]
 ---
 
 # 0067. Define public Project inspection and failure mapping

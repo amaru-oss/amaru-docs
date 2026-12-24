@@ -45,5 +45,6 @@ Before you push:
 ```sh
 python3 scripts/index.py
 python3 scripts/validate.py
+python3 scripts/coverage.py
 python3 -m unittest discover -s scripts
 ```

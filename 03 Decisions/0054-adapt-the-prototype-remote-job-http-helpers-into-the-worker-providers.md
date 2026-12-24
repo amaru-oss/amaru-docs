@@ -1,7 +1,7 @@
 ---
 title: Adapt the prototype remote-job HTTP helpers into the Worker providers, and write remote-job resume in Amaru
 type: adr
-status: accepted
+status: superseded
 owner: Runtime
 products: ["host", "runtime"]
 date: 2026-10-28
@@ -9,6 +9,7 @@ deciders: Ricardo Lüders (product owner)
 reconciliation: adapt
 amended_by: ["0082"]
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0054-adapt-the-prototype-remote-job-http-helpers-into-the-worker-providers.md
+superseded_by: ["0128"]
 ---
 
 # 0054. Adapt the prototype remote-job HTTP helpers into the Worker providers, and write remote-job resume in Amaru

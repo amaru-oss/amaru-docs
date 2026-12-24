@@ -8,6 +8,7 @@ date: 2026-11-12
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0062-project-bound-public-operations-and-secret-resolution.md
+amended_by: ["0128"]
 ---
 
 # 0062. Bind public operations and secret resolution to an authorized Project

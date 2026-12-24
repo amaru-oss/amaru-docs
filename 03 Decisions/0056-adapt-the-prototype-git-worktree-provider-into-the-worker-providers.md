@@ -1,7 +1,7 @@
 ---
 title: Adapt the prototype git worktree provider into the Worker providers, without its commit-scratch and force-push parts
 type: adr
-status: accepted
+status: superseded
 owner: Runtime
 products: ["host", "runtime"]
 date: 2026-10-28
@@ -9,6 +9,7 @@ deciders: Ricardo Lüders (product owner)
 reconciliation: adapt
 amended_by: ["0082"]
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0056-adapt-the-prototype-git-worktree-provider-into-the-worker-providers.md
+superseded_by: ["0128"]
 ---
 
 # 0056. Adapt the prototype git worktree provider into the Worker providers, without its commit-scratch and force-push parts

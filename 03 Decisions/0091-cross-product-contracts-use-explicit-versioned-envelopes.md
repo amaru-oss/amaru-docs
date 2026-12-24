@@ -7,7 +7,7 @@ products: ["brain", "contracts", "experience", "host", "platform", "runtime"]
 date: 2026-12-19
 deciders: Ricardo Lüders
 reconciliation: preserve
-amended_by: ["0093", "0097"]
+amended_by: ["0093", "0097", "0135"]
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0091-cross-product-contracts-use-explicit-versioned-envelopes.md
 ---
 

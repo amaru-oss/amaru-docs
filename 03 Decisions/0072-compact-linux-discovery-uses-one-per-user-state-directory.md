@@ -8,6 +8,7 @@ date: 2026-11-20
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0072-compact-linux-discovery-uses-one-per-user-state-directory.md
+amended_by: ["0128"]
 ---
 
 # 0072. Resolve compact Linux discovery from one per-user state directory

@@ -8,6 +8,7 @@ date: 2026-11-30
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0073-serve-the-compact-platform-from-one-composition-root.md
+amended_by: ["0128"]
 ---
 
 # 0073. Serve the compact Platform with `amaru serve` from one composition root

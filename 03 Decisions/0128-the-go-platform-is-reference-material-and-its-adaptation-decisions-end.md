@@ -6,7 +6,7 @@ owner: Architecture
 products: ["brain", "contracts", "experience", "host", "platform", "runtime"]
 date: 2026-12-24
 deciders: Claude Code under the product owner's delegation
-supersedes: ["0009", "0049", "0050", "0051", "0052"]
+supersedes: ["0009", "0011", "0049", "0050", "0051", "0052", "0053", "0054", "0056", "0059", "0060"]
 ---
 
 # 0128. The Go Platform is reference material and its adaptation decisions end
@@ -19,11 +19,12 @@ The Provider ADRs 0122 to 0126 were accepted for the Go Worker on a branch that 
 
 ## Decision
 
-1. ADRs 0009, 0049, 0050, 0051 and 0052 are superseded by this one.
+1. ADRs 0009, 0049, 0050, 0051 and 0052 are superseded by this one. So are 0011, 0053, 0054, 0056, 0059 and 0060, which say how to take prototype Go code over.
 2. The Go code in `amaru/services/platform` is reference material. It gets no new features. A fix is allowed only to keep its evidence reproducible.
 3. ADRs 0122 to 0126 stay as a record of what was learned about Claude Code, Codex and OpenCode. Their findings about confinement, refusal before start, usage parsing and Codex's nested sandbox are requirements input for Runtime's drivers. Their Go structure binds nobody.
 4. These guarantees survive and bind the Rust products: a module boundary checked by a test, transactional state with its outbox, immutable and checksummed migrations, fenced results, no unsafe replay, and reported confinement with no silent fallback.
 5. [ADR-0127](0127-audit-reasons-and-scope-for-authority-changes-in-m3.md) stays accepted. Its rule that every change of authority records a reason and a scope binds the Platform whatever its language.
+6. ADRs 0058, 0061, 0062, 0066, 0067, 0068, 0072 and 0073 describe behavior and Go structure together. The behavior that a caller can see binds the Rust Platform, as far as the compact Platform is built. The Go packages, files and startup order bind nobody.
 
 ## Consequences
 

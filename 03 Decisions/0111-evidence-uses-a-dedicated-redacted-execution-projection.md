@@ -8,6 +8,7 @@ date: 2026-12-20
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0111-evidence-uses-a-dedicated-redacted-execution-projection.md
+amended_by: ["0135"]
 ---
 
 # 0111. Evidence uses a dedicated redacted Execution projection

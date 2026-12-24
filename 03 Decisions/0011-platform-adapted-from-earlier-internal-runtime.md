@@ -1,7 +1,7 @@
 ---
 title: The Platform core is adapted from an earlier internal Go Runtime
 type: adr
-status: accepted
+status: superseded
 owner: Platform
 products: ["platform"]
 date: 2026-10-25
@@ -9,6 +9,7 @@ deciders: Ricardo Lüders
 reconciliation: adapt
 amended_by: ["0084", "0104", "0112"]
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0011-platform-adapted-from-earlier-internal-runtime.md
+superseded_by: ["0128"]
 ---
 
 # 0011. The Platform core is adapted from an earlier internal Go Runtime

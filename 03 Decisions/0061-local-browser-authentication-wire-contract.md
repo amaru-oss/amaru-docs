@@ -8,6 +8,7 @@ date: 2026-11-12
 deciders: Ricardo Lüders (product owner)
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0061-local-browser-authentication-wire-contract.md
+amended_by: ["0128"]
 ---
 
 # 0061. Define the compact browser authentication wire contract
