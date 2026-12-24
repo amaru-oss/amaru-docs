@@ -1,7 +1,7 @@
 ---
 title: Adapt the prototype domain, ports and architecture test into services/platform by fresh import with provenance
 type: adr
-status: accepted
+status: superseded
 owner: Platform
 products: ["platform"]
 date: 2026-10-26
@@ -9,6 +9,7 @@ deciders: Ricardo Lüders (product owner)
 reconciliation: supersede
 amended_by: ["0084", "0112"]
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0049-adapt-the-prototype-domain-and-ports-into-services-platform.md
+superseded_by: ["0128"]
 ---
 
 # 0049. Adapt the prototype domain, ports and architecture test into services/platform by fresh import with provenance

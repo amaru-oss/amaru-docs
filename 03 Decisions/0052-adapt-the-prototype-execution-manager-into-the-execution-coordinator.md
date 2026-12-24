@@ -1,7 +1,7 @@
 ---
 title: Adapt the prototype execution manager into the Execution coordinator, on durable PostgreSQL state
 type: adr
-status: accepted
+status: superseded
 owner: Runtime
 products: ["runtime"]
 date: 2026-10-27
@@ -9,6 +9,7 @@ deciders: Ricardo Lüders (product owner)
 reconciliation: supersede
 amended_by: ["0077", "0087"]
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0052-adapt-the-prototype-execution-manager-into-the-execution-coordinator.md
+superseded_by: ["0128"]
 ---
 
 # 0052. Adapt the prototype execution manager into the Execution coordinator, on durable PostgreSQL state

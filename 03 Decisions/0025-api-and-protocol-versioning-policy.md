@@ -8,6 +8,7 @@ date: 2026-10-25
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0025-api-and-protocol-versioning-policy.md
+amended_by: ["0132"]
 ---
 
 # 0025. APIs and protocols are versioned by major with additive-only changes

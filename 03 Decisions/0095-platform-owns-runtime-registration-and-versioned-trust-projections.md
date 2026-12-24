@@ -7,7 +7,7 @@ products: ["host", "platform", "runtime"]
 date: 2026-12-19
 deciders: Ricardo Lüders
 reconciliation: adapt
-amended_by: ["0109"]
+amended_by: ["0109", "0130"]
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0095-platform-owns-runtime-registration-and-versioned-trust-projections.md
 ---
 

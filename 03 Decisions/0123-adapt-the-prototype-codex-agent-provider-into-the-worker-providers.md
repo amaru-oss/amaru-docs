@@ -8,6 +8,7 @@ date: 2026-12-01
 deciders: Ricardo Lüders
 reconciliation: supersede
 source: amaru@79c283b2611ef28a30a594bc21e37c684ed43876:docs/architecture/adr/0123-adapt-the-prototype-codex-agent-provider-into-the-worker-providers.md
+amended_by: ["0128"]
 ---
 
 # 0123. Adapt the prototype Codex agent provider into the Worker providers, refusing requested writes and tools it cannot enforce

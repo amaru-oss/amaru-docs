@@ -8,6 +8,7 @@ date: 2026-12-03
 deciders: Ricardo Lüders
 reconciliation: supersede
 source: amaru@79c283b2611ef28a30a594bc21e37c684ed43876:docs/architecture/adr/0126-run-agent-steps-through-worker-providers.md
+amended_by: ["0128"]
 ---
 
 # 0126. Agent Steps run through the agent.run Capability, bound at Submit and executed by a Worker Runner that calls the agent Providers

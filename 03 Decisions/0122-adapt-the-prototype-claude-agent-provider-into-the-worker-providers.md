@@ -8,6 +8,7 @@ date: 2026-12-01
 deciders: Ricardo Lüders
 reconciliation: supersede
 source: amaru@79c283b2611ef28a30a594bc21e37c684ed43876:docs/architecture/adr/0122-adapt-the-prototype-claude-agent-provider-into-the-worker-providers.md
+amended_by: ["0128"]
 ---
 
 # 0122. Adapt the prototype Claude agent provider into the Worker providers, with Worker-enforced confinement and usage parsing

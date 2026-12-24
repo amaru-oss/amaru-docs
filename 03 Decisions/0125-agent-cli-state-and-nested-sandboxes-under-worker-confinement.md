@@ -8,6 +8,7 @@ date: 2026-12-01
 deciders: Claude Code under the product owner's explicit delegation
 reconciliation: supersede
 source: amaru@79c283b2611ef28a30a594bc21e37c684ed43876:docs/architecture/adr/0125-agent-cli-state-and-nested-sandboxes-under-worker-confinement.md
+amended_by: ["0128"]
 ---
 
 # 0125. Agent CLI state lives in the attempt's scratch directory, and a CLI whose own sandbox cannot nest in Worker confinement is refused

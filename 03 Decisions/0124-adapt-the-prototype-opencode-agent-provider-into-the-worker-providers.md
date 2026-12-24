@@ -8,6 +8,7 @@ date: 2026-12-01
 deciders: Ricardo Lüders
 reconciliation: supersede
 source: amaru@79c283b2611ef28a30a594bc21e37c684ed43876:docs/architecture/adr/0124-adapt-the-prototype-opencode-agent-provider-into-the-worker-providers.md
+amended_by: ["0128"]
 ---
 
 # 0124. Adapt the prototype OpenCode agent provider into the Worker providers, separating stream parsing from restrictions that need new enforcement

@@ -8,6 +8,7 @@ date: 2026-12-20
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0096-machine-identity-enrollment-and-proof-of-possession.md
+amended_by: ["0130"]
 ---
 
 # 0096. Machine identities enroll with one-time proof of possession and separate key lifecycles

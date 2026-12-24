@@ -8,6 +8,7 @@ date: 2026-10-24
 deciders: Ricardo Lüders (product owner)
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0001-record-architecture-decisions.md
+amended_by: ["0129"]
 ---
 
 # 0001. Record architecture decisions as ADRs

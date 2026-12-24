@@ -1,7 +1,7 @@
 ---
 title: Migrations are goose-format files run with goose over an embedded directory with a sha256 manifest
 type: adr
-status: accepted
+status: superseded
 owner: Platform
 products: ["platform"]
 date: 2026-10-27
@@ -10,6 +10,7 @@ supersedes: ["0023"]
 reconciliation: supersede
 amended_by: ["0104", "0120"]
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0051-migrations-run-with-goose-over-an-embedded-directory-with-a-sha256-manifest.md
+superseded_by: ["0128"]
 ---
 
 # 0051. Migrations are goose-format files run with goose over an embedded directory with a sha256 manifest

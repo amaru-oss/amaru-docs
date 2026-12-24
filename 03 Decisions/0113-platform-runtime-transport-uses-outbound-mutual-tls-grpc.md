@@ -8,6 +8,7 @@ date: 2026-12-21
 deciders: Ricardo Lüders
 reconciliation: preserve
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0113-platform-runtime-transport-uses-outbound-mutual-tls-grpc.md
+amended_by: ["0130"]
 ---
 
 # 0113. Platform Runtime integration uses outbound mutual TLS gRPC

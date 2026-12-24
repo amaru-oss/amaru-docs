@@ -1,7 +1,7 @@
 ---
 title: Reimplement the prototype stores as PostgreSQL adapters, with the prototype tests as specification
 type: adr
-status: accepted
+status: superseded
 owner: Platform
 products: ["platform"]
 date: 2026-10-27
@@ -9,6 +9,7 @@ deciders: Ricardo Lüders (product owner)
 reconciliation: supersede
 amended_by: ["0084", "0104", "0108", "0112"]
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0050-reimplement-the-prototype-stores-as-postgresql-adapters.md
+superseded_by: ["0128"]
 ---
 
 # 0050. Reimplement the prototype stores as PostgreSQL adapters, with the prototype tests as specification

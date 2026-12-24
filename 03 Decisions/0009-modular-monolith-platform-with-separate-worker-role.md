@@ -1,7 +1,7 @@
 ---
 title: The Platform is a modular monolith with a separate Worker role
 type: adr
-status: accepted
+status: superseded
 owner: Platform
 products: ["platform", "runtime"]
 date: 2026-10-25
@@ -9,6 +9,7 @@ deciders: Ricardo Lüders
 reconciliation: supersede
 amended_by: ["0077", "0082", "0084"]
 source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/adr/0009-modular-monolith-platform-with-separate-worker-role.md
+superseded_by: ["0128"]
 ---
 
 # 0009. The Platform is a modular monolith with a separate Worker role
