@@ -174,5 +174,5 @@ flowchart LR
 ## Older issues
 
 - `amaru` M3 to M10 were written for a Go Platform that also executes [0128](../03%20Decisions/0128-the-go-platform-is-reference-material-and-its-adaptation-decisions-end.md). How each one is treated is in [Older issues](Older%20issues.md).
-- In `amaru-light`, issues of other people stay as they are. Where a new issue covers the same need, its text names them.
+- In `amaru-light` the older issues stay open. The same page says for each if the backlog covers it, and the Runtime issues name the faults of Light that they must not repeat.
 - `amaru-light` #322 and #323 asked for the design and protocol of remote execution. Contracts M0.3 and ADRs 0109 to 0133 answer them.
