@@ -1,0 +1,23 @@
+filters:
+  and:
+    - type == "adr"
+views:
+  - type: table
+    name: Accepted
+    filters:
+      and:
+        - status == "accepted"
+    order: [file.name, title, owner, products, amended_by, date]
+  - type: table
+    name: To decide
+    filters:
+      or:
+        - status == "proposed"
+        - status == "under-investigation"
+    order: [file.name, title, owner, date]
+  - type: table
+    name: Superseded
+    filters:
+      and:
+        - status == "superseded"
+    order: [file.name, title, superseded_by]

@@ -1,0 +1,16 @@
+filters:
+  and:
+    - type == "capability"
+views:
+  - type: table
+    name: By disposition
+    groupBy:
+      property: disposition
+      direction: ASC
+    order: [file.name, workflow, disposition, target_owner, issues]
+  - type: table
+    name: By workflow
+    groupBy:
+      property: workflow
+      direction: ASC
+    order: [file.name, disposition, target_owner, issues]
