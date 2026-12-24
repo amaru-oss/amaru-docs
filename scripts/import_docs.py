@@ -82,7 +82,7 @@ class Source:
         else:
             goal = self.target(full) or self.target(full + "/")
         if goal and (full in self.files or any(f.startswith(full + "/") for f in self.files)):
-            return quote(posixpath.relpath(goal.rstrip("/"), here)) + hash_ + anchor
+            return quote(posixpath.relpath(goal.rstrip("/"), here), safe="/,@") + hash_ + anchor
         kind = "blob" if full in self.files else "tree"
         return f"https://github.com/amaru-oss/{self.name}/{kind}/{self.commit}/{full}{hash_}{anchor}"
 

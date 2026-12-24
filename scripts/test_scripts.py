@@ -48,6 +48,11 @@ class Vault(unittest.TestCase):
         for text in ("broken link: gone.md", "missing anchor: b.md#not-here", "leaves the vault"):
             self.assertIn(text, found)
 
+    def test_link_that_obsidian_does_not_find(self):
+        self.note("One, two.md")
+        self.assertIn("encoded comma", self.links(self.note("a.md", body="[x](One%2C%20two.md)\n"))[0])
+        self.assertEqual(self.links(self.note("b.md", body="[x](One,%20two.md)\n")), [])
+
     def test_duplicate_adr_number(self):
         found = [t for _, t in validate.decisions([self.note("0001-a.md", ADR), self.note("0001-b.md", ADR)])]
         self.assertEqual(len(found), 1)

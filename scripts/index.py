@@ -22,7 +22,7 @@ def names(value):
 
 
 def decisions(notes):
-    rows = [(f"[{n.path.name[:4]}]({quote(n.path.name)})", n.meta["title"], n.meta["status"], n.meta["owner"],
+    rows = [(f"[{n.path.name[:4]}]({quote(n.path.name, safe=",@")})", n.meta["title"], n.meta["status"], n.meta["owner"],
              names(n.meta["products"]), names(n.meta.get("superseded_by")),
              names(n.meta.get("amended_by")), n.meta["date"])
             for n in notes if n.meta.get("type") == "adr"]
@@ -37,7 +37,7 @@ def capabilities(notes):
     groups = collections.defaultdict(list)
     for n in found:
         groups[n.meta.get("workflow", "Other")].append(
-            (f"[{n.meta['title']}]({quote(n.path.name)})", n.meta["disposition"], n.meta["target_owner"],
+            (f"[{n.meta['title']}]({quote(n.path.name, safe=",@")})", n.meta["disposition"], n.meta["target_owner"],
              names(n.meta.get("issues"))))
     parts = [summary] + [f"## {name}\n\n" + table(["Capability", "Disposition", "Target owner", "Issues"], rows)
                          for name, rows in sorted(groups.items())]

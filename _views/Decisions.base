@@ -1,6 +1,7 @@
 filters:
   and:
     - type == "adr"
+    - "!file.inFolder(\"_templates\")"
 views:
   - type: table
     name: Accepted

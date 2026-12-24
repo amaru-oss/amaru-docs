@@ -67,6 +67,8 @@ def links(note, by_path):
             yield f"line {line}: link leaves the vault: {link}"
         elif not path.exists():
             yield f"line {line}: broken link: {link}"
+        elif re.search(r"%(2C|40)", link, re.I):
+            yield f"line {line}: Obsidian does not find a link with an encoded comma or @, write the character: {link}"
         elif anchor and path in by_path and anchor not in by_path[path]:
             yield f"line {line}: missing anchor: {link}"
 
