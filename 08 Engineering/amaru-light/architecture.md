@@ -4,14 +4,14 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@db1ac39c652dc33641d956cfd8239a6607856164:docs/architecture.md
+source: amaru-light@63e9c0efe1ac15fac341aaf790cc0e8f562053b8:docs/architecture.md
 ---
 
 # Architecture
 
 How Amaru Light is built: its principles, components, modules and the
 ticket lifecycle in the code. For using and operating it, see the
-[documentation](https://github.com/amaru-oss/amaru-light/blob/db1ac39c652dc33641d956cfd8239a6607856164/README.md#documentation).
+[documentation](https://github.com/amaru-oss/amaru-light/blob/63e9c0efe1ac15fac341aaf790cc0e8f562053b8/README.md#documentation).
 
 Amaru Light is one Rust binary, `amaru`, plus the separate `amaru-guard`
 crate. It is a long-running daemon for one person: it claims GitHub or Jira
@@ -826,12 +826,7 @@ at publish rather than failing a run into the default branch.
   both. The run says nothing about a ticket before its first step, one
   blocked for a reason of its own (an error, or a review that makes no
   headway), and one a person took up again after its run ended, until its
-  next job starts a new run. At each poll the daemon calculates the state of
-  each idle, unfinished ticket again, and logs once when two polls in a row
-  find another one than is stored: a line like
-  `stored as BLOCKED, but its workflow run says DONE` is a
-  bug, unless the ticket's next job is only held up, as when its agent is not
-  signed in.
+  next job starts a new run.
 - **Built-in workflows follow the build.** One whose id a person's workflow
   already has is left out. When it starts, the daemon
   compares each built-in workflow's newest published version with its own
