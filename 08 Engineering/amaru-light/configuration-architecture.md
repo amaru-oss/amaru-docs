@@ -4,7 +4,7 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@db1ac39c652dc33641d956cfd8239a6607856164:docs/configuration-architecture.md
+source: amaru-light@b7f689380dc5c0e64cb5679a153d545a7676f381:docs/configuration-architecture.md
 ---
 
 # Configuration architecture
@@ -44,7 +44,7 @@ signed-in runtime exist.
 | Secrets | The GitHub token, the Jira token, a runtime's secret variables, the web token | The environment or the secrets table; write only, never returned by an API |
 | Agent credentials | `<state>/accounts/<id>` | The agent CLI's own files; never in the database or an API |
 
-Roles, resources, profiles, accounts, workflows and their label mappings
+Roles, resources, profiles, accounts, workflows and their assignment
 are not file settings. They live in the store and are edited on the web
 page. Which projects an account may run on is stored with it
 (`account_projects`); a project's `own_accounts_only` is a project setting.
