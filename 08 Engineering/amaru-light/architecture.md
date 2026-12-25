@@ -4,14 +4,14 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@63e9c0efe1ac15fac341aaf790cc0e8f562053b8:docs/architecture.md
+source: amaru-light@6d89852c272e0b704ac77f1e5e4f25daf3e9a900:docs/architecture.md
 ---
 
 # Architecture
 
 How Amaru Light is built: its principles, components, modules and the
 ticket lifecycle in the code. For using and operating it, see the
-[documentation](https://github.com/amaru-oss/amaru-light/blob/63e9c0efe1ac15fac341aaf790cc0e8f562053b8/README.md#documentation).
+[documentation](https://github.com/amaru-oss/amaru-light/blob/6d89852c272e0b704ac77f1e5e4f25daf3e9a900/README.md#documentation).
 
 Amaru Light is one Rust binary, `amaru`, plus the separate `amaru-guard`
 crate. It is a long-running daemon for one person: it claims GitHub or Jira
@@ -69,7 +69,9 @@ lifecycle, one ticket at a time.
    file the branch changes that is not listed (`prompts/scope.md`), at most
    twice per push, then takes out what is left itself with a commit "Leave
    out files unrelated to the change", unless no file of the branch is
-   listed. A branch that changed on the way goes through the checks again.
+   listed. Only a turn in which the agent answered counts. A new file taken
+   out leaves the worktree too, so that the checks, which a branch that
+   changed on the way goes through again, do not pass because of it.
 
 ## Components
 
@@ -524,14 +526,17 @@ unrelated GitHub issue. Adopting a pull request directly (a PR reference in
 the claim dialog or on the CLI) stays a GitHub-only feature: for a Jira or
 `tickets_from` project the preview and the claim both refuse it.
 
-An issue whose ticket the operator cancelled keeps its label, but is held:
+An issue whose ticket the operator cancelled, or whose pull request merged
+without closing it, keeps its label, but is held:
 neither the `Autonomous` nor the `Milestone` intake claims it again
-(`Store::cancel`, `Store::is_held`), so the ticket can still be retried or
+(`Store::cancel`, `Store::hold`, `Store::is_held`), so work that is already
+merged is not done twice, and a cancelled ticket can still be retried or
 guided, which ends the hold, and a person can claim the issue anew. The hold
-also ends when a poll of the `Autonomous` intake finds that the issue left it
-(closed, or without the labels and assignee that select it), and takes the
+also ends when a poll finds that the issue left the intake (closed, or, for
+the `Autonomous` intake, without the labels and assignee that select it), and takes the
 labels the ticket had put on it off: putting the label on again after that gets
-it claimed. A label taken off and put back between two polls goes
+it claimed. The `Milestone` intake looks only at the issues a milestone run
+claimed, with one request a poll for each that is not in its list. A label taken off and put back between two polls goes
 unnoticed. A ticket cancelled another way, as when its pull request is closed,
 does not hold its issue.
 
@@ -573,7 +578,7 @@ before kinds get theirs when the settings load (`Store::settle_kinds`);
 until then they match any kind, and settling them cancels all but the
 newest unfinished ticket of an item.
 
-A ticket's goal (implement or analyze) is stored once, as the tag of its
+A ticket's goal (implement, analyze or review) is stored once, as the tag of its
 payload (`TicketData`), which holds the fields only that goal uses:
 `ImplementationData` keeps the adoption mode, the pull request awaiting a
 mode and the one a takeover supersedes. `Ticket::goal()` reads it. The
@@ -595,10 +600,10 @@ for the agent to fix (waiting on CI costs the machine nothing). A project
 with a local check holds the slot for the whole check run, remote checks
 included, so that a heavy build cannot run once per ticket at the same
 time (`ProjectSettings::ticket_uses_worker`). A job keeps its slot from one
-state to the next while the ticket needs one, unless a waiting job outranks
-the ticket's new step: then the job stops at the state change, the slot goes
-to the waiting job, and the scheduler starts the ticket again at its new
-rank (`Job::yield_to`).
+state to the next while the ticket needs one, unless the step of a waiting
+job outranks the ticket's new step, however long that job waited: then the
+job stops at the state change, the slot goes to the waiting job, and the
+scheduler starts the ticket again at its new rank (`Job::yield_to`).
 
 The slots are served by step, not by arrival (`src/scheduler/slots.rs`).
 When one frees, it goes to the waiting job whose ticket is nearest done:
@@ -648,6 +653,93 @@ file, or finds the guard's config file edited, `Live::reload` drops the
 model and checks run the command, which reads the new settings, until the
 next start loads the model again.
 
+Started under the name `amaru-guard`, `amaru` runs the guard's command line
+(`amaru_guard::cli`). The container image has a link of that name instead of
+the separate binary, so it holds the ONNX Runtime once.
+
+### Reviewing other people's pull requests
+
+A ticket with the goal `Review` (`src/lifecycle/pr_review.rs`) reviews a pull
+request that someone else opened. It pushes nothing, so it needs no fork and
+no access to the author's branch. It starts in one of two ways:
+
+- **Intake** (`src/scheduler/reviews.rs`), when the project sets
+  `pr_review.enabled`. Each poll lists the open pull requests of the
+  repository, in one conditional request that costs no rate limit while
+  nothing changed. A draft, a pull request of the bot account, one with an
+  `intake.skip_labels` label and one that an unfinished ticket works on are
+  left alone. With `pr_review.labels`, one of these labels asks for the
+  review. Without, every pull request opened since the setting was turned on
+  gets one: the store keeps that moment, so that turning it on does not
+  review the whole backlog.
+- **A person**, with "Review only" in the claim dialog or
+  `amaru claim … --review`, also in a project that does not enable it.
+
+A pull request has one unfinished ticket at most when one of them reviews it:
+it is not claimed for review while a ticket opened it or works on it, and an
+issue's ticket that would adopt it blocks until the review is over. Both sides
+check in the transaction that takes the pull request (`Store::pull_owner`).
+
+A pull request that was reviewed is held until it stops asking (its label is
+removed, it becomes a draft or it closes); asking again reviews it again. Amaru
+does not remove the label itself: an account without a role on the repository
+cannot.
+
+The ticket runs the built-in Review workflow: `review`, `post_review`,
+then `await_review` until the next round. The labels of the pull request can
+pick one of the project's own instead (see "Project workflows"), such as one
+that asks for a person's approval before it posts, or one with a security
+reviewer.
+
+- **`review`** puts a detached worktree on the pull request's newest
+  commit, with the files that configure agents (`CLAUDE.md`, `.claude`, …) kept
+  as the base branch has them. The title and body pass the prompt guard or
+  block the ticket; a comment that does not pass is left out. Each reviewer of
+  `pr_review.agents` then takes a turn in a session of its own, one after the
+  other: a profile's role says what it looks at, such as architecture,
+  documentation or performance. It writes `.amaru/review.md` and a verdict.
+  A step may name its own reviewer instead (`agent`), so that each one is a
+  step. The review steps of one round read the same commit, and one that the
+  workflow goes back to starts over, with those after it. Who rejects a review
+  with a comment and so sends it back gives its reviewer that comment.
+- **`post_review`** posts one review with a section for each reviewer of the
+  review steps since the last post. It is a
+  comment unless `pr_review.verdict` is on: then one reviewer that asks for
+  changes decides, and an approval takes all of them. It stays a comment on the
+  bot's own pull request, when newer commits came meanwhile, and when GitHub
+  refuses the verdict. It is always submitted for the commit that was read. When
+  GitHub does not take that one any more, after a force push, the review goes on
+  the conversation instead.
+- **Rounds.** `pr_review.max_rounds` is 1 unless set: a number, or
+  `unlimited`. While a round is left the ticket waits in `AWAITING_REVIEW`,
+  without a worker slot, reads the pull request once a poll, and starts the
+  next round when its head changes. A comment alone does not start one. The
+  ticket ends when the pull request merges or closes, or after the last round.
+  The setting reaches a workflow as `post_review.more`, which says whether a
+  round is left. A workflow of the project that does not read it has the rounds
+  that its own connections give it. A wait for new commits ends the round, also
+  one that posted nothing.
+
+A review that waits for a person's approval, or that one rejected, says so on
+the web page only: the author of the pull request sees the `amaru:blocked` label
+and no comment. Before a pull request is claimed, the project's reviewers have
+to be signed in, also when its workflow names others.
+
+What a round did is in the run's events (`REVIEW_WRITTEN`, `REVIEW_READY`,
+`REVIEW_POSTED`), so a daemon that stops in the middle repeats neither a
+finished reviewer's turn nor the post. `REVIEW_READY` names the reviewers of a
+step whose texts and verdicts count (`src/lifecycle/pr_review/round.rs`).
+Guidance reaches the review step that runs next and those after it. After a post whose answer never came, only a review by
+the bot's own account, with the round's marker and on the same commit, counts as
+posted.
+
+A review does not contain what it reads. A reviewer has the same rights as any
+other agent turn, and is only told not to run or publish anything. The code of
+the pull request is not screened, and a file that the base branch's own agent
+configuration runs or includes can come from the pull request. On a repository
+where anyone can open pull requests, use `pr_review.labels`, so that someone
+who may set labels looks first, and leave `pr_review.verdict` off.
+
 ## Effort and the agent per phase
 
 A project can scale how much effort it spends on a ticket (`effort` in the
@@ -680,8 +772,28 @@ and a planner turn (with the plan agent) that writes a plan to
 implement turns carry the plan in their prompt. Triage clamps to the ceiling
 and records an `EFFORT_ASSESSED { phase: "plan" }` event; a triage that
 fails falls back to `effort.default` so the work never stops. `plan: adaptive`
-and `review.self: adaptive` require a triage agent; the adaptive self review
-and escalation arrive in #30–#31.
+and `review.self: adaptive` require a triage agent; escalation arrives in #31.
+
+### The adaptive self review
+
+With `review.self: adaptive`, the self-review step first weighs the actual
+change with deterministic rules (`src/lifecycle/risk.rs`, no network calls):
+the diff size, how many directories it spreads into, dependency manifests,
+risky paths (`effort.risk_paths` globs), whether it only touches tests, docs
+or deletions, and what the agent reported (decisions, check-fix rounds,
+challenges). The rules give a `floor` (never below the ticket's level, forced
+to `max` on a risky path) and a `score` that falls in a Low, Middle or High
+band. A Low-band change with a `lite` floor is trivial: the review is skipped
+and the ticket counts as reviewed. A High band, or a forced risky path, goes
+to `max` with no extra turn. Only the middle band runs a triage turn
+(`prompts/triage_review.md`, `effort.triage`). The level is then
+`max(floor, triage)`, clamped to `effort.max` except where a risk path forces
+`max`, applied through `raise_effort` and recorded as an
+`EFFORT_ASSESSED { phase: "review" }` event. The review itself runs the
+`effort.agents.review[level]` profile, with the self-review prompt framed for
+the level (lighter at `lite`, more thorough at `max`). The pull-request body
+says how the change was reviewed. Both the classic path (`steps.rs::self_review`)
+and the workflow path (`graph/system.rs::review_step`) share this code.
 
 ### Deciding effort vs applying it
 
@@ -728,8 +840,8 @@ agent owns the implementation.
 A workflow is a graph of steps (`src/workflow/model.rs`): agent steps,
 human steps (an approval or a form), system steps that wrap the built-in
 pipeline's work (plan, run checks, self review, publish, await and address
-the review, analyze the issue, post an analysis), conditions, parallel splits
-and joins, and ends.
+the review, analyze the issue, post an analysis, review a pull request, post its
+review), conditions, parallel splits and joins, and ends.
 Connections follow an outcome: `completed`, `failed`, `blocked`,
 `needs_input` or `handover`. A condition's connections carry a condition
 over earlier steps' outputs: either a declarative predicate
@@ -782,9 +894,10 @@ at publish rather than failing a run into the default branch.
   (`src/workflow/validate.rs`) and freezes it. A run pins the version it
   started with, so later edits never change it.
 - **Runs are ticket-bound.** An issue's first label with a mapping picks the
-  workflow, else the project's default mapping, else the built-in Default
+  workflow, as does a pull request's when it is reviewed, else the project's
+  default mapping, else the built-in Default
   workflow (Analysis for a ticket claimed for analysis, Adopt for an adopted
-  pull request). So every ticket has a run once it is prepared. A run can also
+  pull request, Review for a pull request to review). So every ticket has a run once it is prepared. A run can also
   start from the web page. A ticket that was done and is opened again gets a
   new run of its workflow. So does a retried or reopened ticket whose run ended
   without success, and that run starts at the step that matches the state the
@@ -811,7 +924,12 @@ at publish rather than failing a run into the default branch.
   agent step wrote it). A ticket whose workflow does nothing else
   (`Graph::only_analyzes`) is an analysis ticket, as one claimed for analysis
   is. A ticket claimed for analysis takes a mapping only to such a workflow,
-  and otherwise runs the built-in Analysis. Nothing closes an issue whose
+  and otherwise runs the built-in Analysis. In the same way, a pull request to
+  review takes only a workflow that does nothing but review
+  (`Graph::only_reviews`), and an issue never does, so that issues and pull
+  requests can share the labels and the mapping. Validation keeps the review
+  steps apart from steps that change code, and asks for a review step on every
+  way to a `post_review`. Nothing closes an issue whose
   workflow ended without a pull request, so it is not claimed again while it
   maps to that workflow (`src/scheduler/intake.rs`). In a workflow that also
   changes code, the `analyze` step has a session of its own and leaves the
@@ -939,7 +1057,8 @@ project's Workflows tab, and a live monitor for each run.
 - One process; polling (60 seconds by default), no webhooks.
 - Each state transition is stored before its side effect, and side effects
   are idempotent, so a restart resumes where it stopped. Check results are
-  saved per commit, so a restart does not run again the checks that passed.
+  saved per commit, so neither a restart nor a review round that ends without
+  a new commit runs again the checks that passed.
 - A ticket row has a version that every save counts up. A save of a copy
   read at an older version fails with `Conflict` (`src/db.rs`) instead of
   undoing what someone else saved: a job that holds the ticket ends with
@@ -985,8 +1104,8 @@ project's Workflows tab, and a live monitor for each run.
 | --- | --- |
 | `bin/amaru.rs`, `app.rs` | Command line and wiring |
 | `actions.rs` | What a person can do to tickets, shared by the CLI and the web interface |
-| `scheduler.rs`, `scheduler/` | Intake, the run loop, keeping tickets in step with GitHub, taking work only for signed-in agents |
-| `lifecycle/` | Steps, turns, review rounds, analysis, guidance, screening |
+| `scheduler.rs`, `scheduler/` | Intake of issues and of pull requests to review, the run loop, keeping tickets in step with GitHub, taking work only for signed-in agents |
+| `lifecycle/` | Steps, turns, review rounds, analysis, reviews of other people's pull requests, guidance, screening |
 | `workflow/`, `db/workflows.rs`, `lifecycle/graph.rs`, `lifecycle/graph/` | Workflow graphs, their checks and planning; versions, runs and requests in the store; running a ticket through its workflow |
 | `agent/` | Claude Code, Codex, IBM Bob and OpenCode drivers |
 | `contract.rs`, `prompts.rs` | The result file and the prompts |
