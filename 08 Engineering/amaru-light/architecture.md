@@ -4,14 +4,14 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@6d89852c272e0b704ac77f1e5e4f25daf3e9a900:docs/architecture.md
+source: amaru-light@b7f689380dc5c0e64cb5679a153d545a7676f381:docs/architecture.md
 ---
 
 # Architecture
 
 How Amaru Light is built: its principles, components, modules and the
 ticket lifecycle in the code. For using and operating it, see the
-[documentation](https://github.com/amaru-oss/amaru-light/blob/6d89852c272e0b704ac77f1e5e4f25daf3e9a900/README.md#documentation).
+[documentation](https://github.com/amaru-oss/amaru-light/blob/b7f689380dc5c0e64cb5679a153d545a7676f381/README.md#documentation).
 
 Amaru Light is one Rust binary, `amaru`, plus the separate `amaru-guard`
 crate. It is a long-running daemon for one person: it claims GitHub or Jira
@@ -587,7 +587,8 @@ that predates it reads the adoption fields as unset and every ticket as an
 implementation, so back up `amaru.db` before upgrading if a downgrade may be
 needed.
 
-An issue claimed for analysis (`intake.analyze_label` or `--analyze`) takes
+An issue to analyze (claimed with `--analyze`, or assigned to a workflow that
+does nothing else, as the label of `intake.analyze_label` is by default) takes
 `PREPARING -> ANALYZING -> DONE`: the agent writes `.amaru/analysis.md`,
 the daemon posts it on the issue, and nothing is pushed
 (`src/lifecycle/analyze.rs`). The `analyze` step of a workflow runs the same
@@ -700,8 +701,10 @@ reviewer.
   documentation or performance. It writes `.amaru/review.md` and a verdict.
   A step may name its own reviewer instead (`agent`), so that each one is a
   step. The review steps of one round read the same commit, and one that the
-  workflow goes back to starts over, with those after it. Who rejects a review
-  with a comment and so sends it back gives its reviewer that comment.
+  workflow goes back to starts over, with those after it. Its reviewer gets the
+  review that was not posted (`.amaru/context/your-earlier-review.md`), and the
+  comment of the person who rejected it. So does one that had finished when
+  guidance started its step over.
 - **`post_review`** posts one review with a section for each reviewer of the
   review steps since the last post. It is a
   comment unless `pr_review.verdict` is on: then one reviewer that asks for
@@ -729,9 +732,10 @@ What a round did is in the run's events (`REVIEW_WRITTEN`, `REVIEW_READY`,
 `REVIEW_POSTED`), so a daemon that stops in the middle repeats neither a
 finished reviewer's turn nor the post. `REVIEW_READY` names the reviewers of a
 step whose texts and verdicts count (`src/lifecycle/pr_review/round.rs`).
-Guidance reaches the review step that runs next and those after it. After a post whose answer never came, only a review by
-the bot's own account, with the round's marker and on the same commit, counts as
-posted.
+Guidance and the comment of a rejection reach the review step that runs next and
+those after it, until the round ends: with a post, or a wait for new commits.
+After a post whose answer never came, only a review by the bot's own account,
+with the round's marker and on the same commit, counts as posted.
 
 A review does not contain what it reads. A reviewer has the same rights as any
 other agent turn, and is only told not to run or publish anything. The code of
@@ -893,11 +897,24 @@ at publish rather than failing a run into the default branch.
 - **Versions.** Edits make a draft; publishing checks it
   (`src/workflow/validate.rs`) and freezes it. A run pins the version it
   started with, so later edits never change it.
-- **Runs are ticket-bound.** An issue's first label with a mapping picks the
-  workflow, as does a pull request's when it is reviewed, else the project's
-  default mapping, else the built-in Default
-  workflow (Analysis for a ticket claimed for analysis, Adopt for an adopted
-  pull request, Review for a pull request to review). So every ticket has a run once it is prepared. A run can also
+- **Intake, assignment and workflow are apart.** The intake
+  (`src/scheduler/intake.rs`, `src/scheduler/reviews.rs`) finds the items to
+  work on, and does not know what runs them. The project's assignment
+  (`Store::workflow_for`, table `project_workflows`) says which workflow runs
+  an item, by its type (`Item`: an issue, or a pull request to review) and
+  labels. The workflow does the work, and does not know which filter brought
+  the item in. The assignment is an ordered list of rows. The first one whose
+  label the item has decides, whatever the order of the item's own labels, then
+  the row for any other label, then the built-in Default or Review. The label of
+  `intake.analyze_label` has a row that runs Analysis until the project saves
+  another one for it. A row takes only a workflow that suits its item type
+  (`Item::run_by`), and a workflow with rows takes no version that would not
+  suit them. The reviewers, rounds and verdict of `pr_review` are values of the
+  project, which every workflow that reviews its pull requests uses.
+- **Runs are ticket-bound.** A ticket runs the workflow that the assignment gives
+  its item, except that one claimed for analysis runs only a workflow that does
+  nothing else, or the built-in Analysis, and an adopted pull request runs the
+  built-in Adopt. So every ticket has a run once it is prepared. A run can also
   start from the web page. A ticket that was done and is opened again gets a
   new run of its workflow. So does a retried or reopened ticket whose run ended
   without success, and that run starts at the step that matches the state the
@@ -923,15 +940,12 @@ at publish rather than failing a run into the default branch.
   which posts the analysis itself (`post_analysis` is for a workflow whose own
   agent step wrote it). A ticket whose workflow does nothing else
   (`Graph::only_analyzes`) is an analysis ticket, as one claimed for analysis
-  is. A ticket claimed for analysis takes a mapping only to such a workflow,
-  and otherwise runs the built-in Analysis. In the same way, a pull request to
-  review takes only a workflow that does nothing but review
-  (`Graph::only_reviews`), and an issue never does, so that issues and pull
-  requests can share the labels and the mapping. Validation keeps the review
+  is. In the same way, a pull request to review runs only a workflow
+  that does nothing but review (`Graph::only_reviews`), and an issue never does. Validation keeps the review
   steps apart from steps that change code, and asks for a review step on every
   way to a `post_review`. Nothing closes an issue whose
   workflow ended without a pull request, so it is not claimed again while it
-  maps to that workflow (`src/scheduler/intake.rs`). In a workflow that also
+  is assigned to that workflow (`src/scheduler/intake.rs`). In a workflow that also
   changes code, the `analyze` step has a session of its own and leaves the
   ticket's report on the change alone.
 - **The run records the progress.** Its steps and open requests say how far the

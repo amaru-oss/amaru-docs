@@ -4,7 +4,7 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@db1ac39c652dc33641d956cfd8239a6607856164:docs/development.md
+source: amaru-light@b7f689380dc5c0e64cb5679a153d545a7676f381:docs/development.md
 ---
 
 # Development
@@ -12,7 +12,7 @@ source: amaru-light@db1ac39c652dc33641d956cfd8239a6607856164:docs/development.md
 The commands and rules for changing Amaru Light's code. How the code is laid
 out is in [architecture.md](architecture.md); how versions are published is
 in [releasing.md](releasing.md). Coding agents working on this repository
-start from the [engineering skills](https://github.com/amaru-oss/amaru-light/blob/db1ac39c652dc33641d956cfd8239a6607856164/.claude/skills/README.md).
+start from the [engineering skills](https://github.com/amaru-oss/amaru-light/blob/b7f689380dc5c0e64cb5679a153d545a7676f381/.claude/skills/README.md).
 
 ## Before you begin
 
@@ -204,6 +204,7 @@ Change the file and rebuild.
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | Pull requests, pushes to release branches (`X.Y.x`); called by `nightly.yml` | `make fmt-check`, `make clippy`, `make test`, the web page's type check, lint, unused code check, format check, tests and build (`make web-check`), and, when not called, an image build smoke-tested with `scripts/test-image.sh` on `amd64` and `arm64`. Publishes nothing. |
+| `.github/workflows/pr-labeler.yml` | After `pr-labeler-trigger.yml`, on each push to a pull request | Adds the labels that ask Amaru for a review, by the changed files (`.github/labeler.yml`), when the author can write to the repository. |
 | `.github/workflows/nightly.yml` | Pushes to `main`, daily at 03:00 UTC, by hand | The checks, then the image build, smoke test and nightly tags. |
 | `.github/workflows/early-access.yml` | By hand | The rolling early-access prerelease and image, through `publish.yml`. |
 | `.github/workflows/release.yml` | `X.Y.Z` tags, or by hand | The release image, packages for Linux and macOS and the GitHub release, through `publish.yml`. |
