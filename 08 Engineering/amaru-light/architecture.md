@@ -286,6 +286,42 @@ twice (`prompts/timeout.md`), then the ticket blocks. An idle or failed turn
 is resumed after a pause (1, 5, 15, then 60 minutes); the fifth error in a
 row blocks the ticket.
 
+### Usage limits
+
+An account that has no usage left refuses every turn until its limit resets. The
+Claude Code and Codex drivers tell that from other failures and read the reset
+time (`src/agent/limit.rs`, `TurnResult::limited`); a limit of IBM Bob or
+OpenCode is an ordinary error. A limit is not the ticket's fault, so it is
+neither an error in a row nor a review round, and the ticket keeps its session:
+only a turn that did some work before the limit makes its session the ticket's.
+Guidance that a refused turn had in its prompt waits for the next turn
+(`GUIDANCE_TAKEN_BACK`).
+
+The limit is kept per login in the `settings` table (`usage_limit:<login>`), so
+it survives a restart. The login (`Resolved::login`) is the stored account, or
+the config directory of a default sign-in, which runtimes of the same driver
+share. A runtime with credentials of its own in `env` (a GitHub token is not
+one), or with an endpoint, is a login of its own. Until the reset:
+
+- `Job::run_agent` refuses a turn on that login before the CLI starts
+  (`UsageLimited`, event `AGENT_LIMITED`), and so do cron agent jobs.
+- The scheduler does not start a ticket whose next step needs the login
+  (`Services::waits_for_limit`), nor claim new work for a project one of whose
+  agents is limited. A ticket that no step has started for waits for the login
+  of its workflow's first step, or of its implementer when that names no agent.
+  Some steps find out only as they run that they need an agent, such as a rebase
+  before a push: a ticket stopped there waits for the login that refused it
+  (`LimitStop`), as long as its agents and their accounts stay the same. The
+  worker slot goes to tickets on other accounts, and steps without an agent,
+  such as checks and pushes, go on.
+
+A limit whose reset cannot be read holds for 30 minutes; then one turn finds
+out. The page shows the limits (`usage_limits` in `/api/info`) and which tickets
+wait (`waits_for_limit`). "Try now" (`POST /api/usage-limits/clear`) forgets a
+limit early, for example after buying more usage. A ticket whose agent a person
+changes, or whose agent gets another account, starts at the next poll; Amaru
+does not switch a ticket to another account by itself.
+
 ## Ticket lifecycle
 
 The states are `TicketState` in `src/ticket.rs`; the steps are in
@@ -333,8 +369,9 @@ comments, less the pull request's own author — so the pull request comes back
 into their review queue and the reviewers sidebar shows it awaiting them again.
 It does not dismiss the earlier review: `reviewDecision` stays
 `CHANGES_REQUESTED` until a reviewer submits a new one. Like resolving a
-thread, it is best-effort: a token without write or triage access on the
-upstream repository is only logged (`REVIEW_REREQUEST_SKIPPED`). The project
+thread, it is best-effort: a request that fails is only logged
+(`REVIEW_REREQUEST_SKIPPED`), and an account known to have only read access
+upstream makes none. The project
 setting `review.rerequest` (default on) turns it off for projects that prefer a
 comment to a review request.
 
@@ -484,7 +521,14 @@ parent's ticket is DONE, the ticket goes back to `PUBLISHING`. Its own job
 drops the merged parents (`PARENT_MERGED`), rebuilds the integration branch
 from the base and the parents that remain (`INTEGRATION_REBUILT`; even with
 one left, since the base then holds the merged parent's change), and
-rebases `--onto <new tip> <old tip>`. A merged parent's branch may be
+rebases `--onto <new tip> <old tip>`. A ticket whose parents have all merged
+leaves them at the start of a review round, a guidance turn, a self review and
+a publish (`Job::leave_merged_parents`), before its branch is compared with its
+base: on the merged parent's branch, every file the base gained since would look
+like the ticket's own. A branch the agent already put on the base is not rebased
+from the old tip again. A branch that conflicts with the base stays on its
+parent until the step before the push has the agent rebase it. A merged parent's
+branch may be
 deleted at once (`delete_merged_branches`): the child's pull request
 targets the integration branch, and the merged parent leaves the list
 before any fetch. When no parent remains, the ticket retargets onto the
@@ -520,7 +564,7 @@ The daemon never chooses a mode for external work itself. A ticket whose
 issue already has an open pull request from someone else, claimed by a
 person or picked up by label or milestone, blocks and names the pull
 request (`ImplementationData::awaiting_mode`). Claiming it again with a mode,
-from the claim dialog or with `amaru claim … --babysit` / `--takeover`,
+on the ticket's page, from the claim dialog or with `amaru claim … --babysit` / `--takeover`,
 settles the choice and lets it go on. The claim dialog is the exception for the
 daemon's own work — a pull request it authored, or an issue whose open
 pull requests are all on its own repository: it hides the choice and
@@ -656,7 +700,9 @@ served by step too, even when slots are free; a job that asks inside a
 batch only says it waits once the batch closes and it is still waiting.
 The `WAITING_FOR_SLOT` event
 names the tickets that hold a slot, in their current state, and the job's
-place in the queue. Review rounds,
+place in the queue. While it waits, the API gives its place in the queue
+(`waits_for_slot`), which the page shows next to its state. A ticket cancelled
+while it waits leaves the queue at once. Review rounds,
 rebases and CI fixes are in `src/lifecycle/review.rs`; directions from
 `amaru guide` in `src/lifecycle/guide.rs`.
 
@@ -1134,7 +1180,9 @@ project's Workflows tab, and a live monitor for each run.
   what the change means for its workflow run are saved in one transaction
   (`Store::save_with`), as are the calls made in `Store::together`: a person's
   answer, or the start of a run. A crash or a failed write leaves none of it.
-- Transient errors retry with backoff and do not consume fix budgets.
+- Transient errors retry with backoff and do not consume fix budgets. A review
+  round or a rebase turn counts once the agent went through it: one that
+  failed, stalled or hit a usage limit is the same one when it runs again.
 - No merges. Pushes only to branches the daemon created; a rebased branch
   is pushed with `--force-with-lease`.
 - Worktrees separate changes but are not a sandbox: the agent and the checks
@@ -1169,7 +1217,7 @@ project's Workflows tab, and a live monitor for each run.
 | --- | --- |
 | `bin/amaru.rs`, `app.rs` | Command line and wiring |
 | `actions.rs` | What a person can do to tickets, shared by the CLI and the web interface |
-| `scheduler.rs`, `scheduler/` | Intake of issues and of pull requests to review, the run loop, keeping tickets in step with GitHub, taking work only for signed-in agents |
+| `scheduler.rs`, `scheduler/` | Intake of issues and of pull requests to review, the run loop, keeping tickets in step with GitHub, taking work only for agents that are signed in and have usage left |
 | `lifecycle/` | Steps, turns, review rounds, analysis, reviews of other people's pull requests, guidance, screening |
 | `workflow/`, `db/workflows.rs`, `lifecycle/graph.rs`, `lifecycle/graph/` | Workflow graphs, their checks and planning; versions, runs and requests in the store; running a ticket through its workflow |
 | `agent/` | Claude Code, Codex, IBM Bob and OpenCode drivers |
@@ -1179,7 +1227,7 @@ project's Workflows tab, and a live monitor for each run.
 | `db.rs`, `ticket.rs`, `settings.rs` | State, ticket states and configuration |
 | `settings/stored.rs`, `db/config.rs`, `configure.rs`, `live.rs` | Settings set on the web page: provenance, storage, validated changes and the live snapshot |
 | `diagnostics.rs` | The checks `amaru doctor` prints and the setup shows |
-| `access.rs` | A project's access check: reads the repository, pushes to the fork (or the repository), acts as `bot_login`, signs in to Jira with the client the daemon claims with. The page runs it after a project is saved and from "Test connection" (`POST /api/projects/{owner}/{name}/access`), never per turn; `live.rs` keeps the last report until a restart, only while the project's settings and the bot account are the ones checked, and drops it when the project is saved or removed or a secret changes |
+| `access.rs`, `access/rights.rs` | A project's access check: reads the repository (and the `tickets_from` one), pushes to the fork (or the repository), acts as `bot_login`, signs in to Jira with the client the daemon claims with, and warns when the account has only read access, which leaves out labels and review requests (`access/rights.rs`). The scheduler runs it when a project has no report, every 6 hours, and after a call the account may make failed; the page runs it after a project is saved and from "Test connection" (`POST /api/projects/{owner}/{name}/access`); never per turn. `live.rs` keeps the last report until a restart, only while the project's settings and the bot account are the ones checked, and drops it when the project is saved or removed or a secret changes |
 | `guard.rs` | Running the prompt guard on untrusted text |
 | `agents.rs`, `db/agents.rs`, `lifecycle/profile.rs` | Roles, versioned resources, agent profiles and accounts; what a profile adds to a turn |
 | `mcp.rs`, `mcp/`, `db/mcp.rs`, `agent/mcp.rs`, `lifecycle/mcp.rs`, `wanaku.rs` | MCP servers: the spec and secret references, the catalog, the test, the store, each CLI's configuration, the servers of a turn, and the Wanaku forwards and gateway |
