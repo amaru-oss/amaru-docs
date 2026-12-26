@@ -555,6 +555,15 @@ base branch (`RETARGETED`) and the integration branch is deleted once the
 pull request no longer targets it: a refused retarget stays in
 `Ticket::retarget_pending`, tried again on each poll and publish.
 
+When a stacked ticket's last parent merges, the ticket retargets onto the base.
+It keeps the old base's tip as a fork point for one `--onto` rebase, which leaves
+the parent's commits out after a squash or rebase merge; a rebuilt integration
+branch, or an adopted pull request whose base a person moved, keeps its old tip
+the same way. A fork point is only used while the base lacks it: one the base
+has, from a merge commit, is dropped (`fork_point_for`, `fork_off`), and so is a
+fork point the branch no longer contains because the daemon or the agent rebased
+it away. Reusing it would replay the base's own commits.
+
 The integration branch is deleted too when the ticket ends: merged, or with
 its pull request closed. A cancel (by an operator, or with the issue
 closed) that leaves the pull request open keeps it, since deleting a pull
