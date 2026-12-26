@@ -33,9 +33,10 @@ Everything is **Observed** unless tagged.
 | `/projects/$owner/$name/` | `routes/projects_.$owner.$name.index.tsx` | `ProjectOverview` | none |
 | `/projects/$owner/$name/tasks` | `routes/projects_.$owner.$name.tasks.tsx` | `ProjectTasksTab` | Ticket search, with `repo` fixed to `owner/name` |
 | `/projects/$owner/$name/settings` | `routes/projects_.$owner.$name.settings.tsx` | `ProjectSettingsTab` | none |
-| `/agents` | `routes/agents.tsx` | `AgentsLayout` (tabs Roles · Runtimes · Accounts · Resources · MCP servers) | none |
+| `/agents` | `routes/agents.tsx` | `AgentsLayout` (tabs Roles · Profiles · Runtimes · Accounts · Resources · MCP servers) | none |
 | `/agents/` | `routes/agents.index.tsx` | `RolesPage` | none |
 | `/agents/roles/$id` | `routes/agents.roles.$id.tsx` | `RolePage` | `tab`: `instructions`, `skills`, `playbooks`, `knowledge`, `mcp`, `permissions`, `evaluation`, `profiles`; anything else shows Overview |
+| `/agents/profiles` | `routes/agents.profiles.tsx` | `ProfilesPage` | `q`: search by name, key or role |
 | `/agents/runtimes` | `routes/agents.runtimes.tsx` | `RuntimesPage` | none |
 | `/agents/accounts` | `routes/agents.accounts.tsx` | `AccountsPage` | none |
 | `/agents/resources/` | `routes/agents.resources.index.tsx` | `ResourcesPage` | `kind`: `skill`, `instructions`, `playbook`, `knowledge`; `q`: name search |
