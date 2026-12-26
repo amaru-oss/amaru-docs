@@ -135,8 +135,9 @@ make serve CONFIG=~/amaru/amaru.yaml   # then open http://127.0.0.1:8765 for the
 
 For a throwaway daemon, skip the file:
 `AMARU_STATE_DIR=/tmp/amaru AMARU_LISTEN=127.0.0.1:8799 target/debug/amaru serve`.
-Settings declared in a daemon file (`examples/daemon.yaml`) are read only on
-the page.
+To start with runtimes and projects, store them first:
+`amaru config apply examples/daemon.yaml examples/project.yaml`, with the same
+`--config` or environment as the daemon.
 
 ## The web page
 

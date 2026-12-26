@@ -112,8 +112,7 @@ A repository the daemon serves (`types.ts:196-214`): `repo`, `fork`, `jira`,
 
 ### Agents (issue #70)
 
-Five separate concepts, stored in the daemon's SQLite database except the
-runtimes, which stay in the daemon file:
+Separate concepts, stored in the daemon's SQLite database:
 
 - **Role:** what an agent is responsible for: responsibilities, outcomes,
   boundaries, instructions, guidelines, principles, capabilities,
@@ -128,7 +127,7 @@ runtimes, which stay in the daemon file:
 - **Agent profile:** a role on a runtime with a model and an account, plus
   per-profile resource switches and extras (all projects or one). Its key
   is `profile:<id>`.
-- **Runtime:** an agent CLI of the daemon file: install, update,
+- **Runtime:** an agent CLI the daemon can drive: install, update,
   uninstall, version, path, diagnosis.
 - **Account:** a sign-in of a runtime's provider, in its own config
   directory. Each runtime also has its default sign-in.
@@ -147,7 +146,7 @@ A git worktree on disk, with usage `active`, `blocked` or `leftover`
 ### Daemon
 
 `Info` (`types.ts:228-238`): version, poll interval, parallel tickets, state list.
-`DaemonSettings` and `GuardSettings` describe the daemon file.
+`DaemonSettings` and `GuardSettings` describe the settings in effect.
 
 ### Relationships
 
