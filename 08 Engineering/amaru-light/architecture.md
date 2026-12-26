@@ -1218,7 +1218,16 @@ project's Workflows tab, and a live monitor for each run.
   what the change means for its workflow run are saved in one transaction
   (`Store::save_with`), as are the calls made in `Store::together`: a person's
   answer, or the start of a run. A crash or a failed write leaves none of it.
-- Transient errors retry with backoff and do not consume fix budgets. A review
+- Transient errors retry with backoff and do not consume fix budgets. Five
+  errors in a row block the ticket, except those from no connection
+  (`process::Unreachable`: `gh`, git or curl could not reach the server). They
+  retry after 1 to 5 minutes for as long as it takes, so an outage blocks no
+  ticket. After any other error, a `gh` or git command that ran out of time
+  included, the scheduler asks GitHub for the bot's account: without an answer
+  the error counts as no connection too. A blocked label that could not be added
+  for lack of a connection is added once it is back. A second opinion whose turn
+  failed was not given, so the other agent is asked again.
+- A review
   round or a rebase turn counts once the agent went through it: one that
   failed, stalled or hit a usage limit is the same one when it runs again.
 - No merges. Pushes only to branches the daemon created; a rebased branch
