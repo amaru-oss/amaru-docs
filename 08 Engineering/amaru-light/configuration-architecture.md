@@ -4,7 +4,7 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@b7f689380dc5c0e64cb5679a153d545a7676f381:docs/configuration-architecture.md
+source: amaru-light@82ae7508c3eaf7cca619052cbed4627bbf73dc99:docs/configuration-architecture.md
 ---
 
 # Configuration architecture
@@ -94,6 +94,8 @@ Settings have one owner each, never a field-level merge.
   a value.
 - Secrets are environment variables given to every child process
   (`process::share_env`). A variable in the daemon's own environment wins.
+  The agents of a pull request review go without the daemon's own tokens (see
+  "Reviewing other people's pull requests" in architecture.md).
   Reserved names (`PATH`, `HOME`, `AMARU_*` and the like) are refused.
 - The GitHub token may be stored as the secret `GH_TOKEN`. `gh auth login` on
   the host keeps working with no secret.
