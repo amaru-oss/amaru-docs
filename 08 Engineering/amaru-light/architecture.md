@@ -846,14 +846,43 @@ name ends in `TOKEN`, `KEY`, `SECRET` or `PASSWORD`, or is
 `AWS_BEARER_TOKEN_BEDROCK`. Only a value of 12 characters or more counts, and
 only as it is, not encoded or split.
 
-This does not contain a reviewer. Except for the tokens it has the rights of any
-other agent turn, and is only told not to run or publish anything. It runs as the
-daemon's user, so it can read that user's files, such as a `gh auth login`, the
-secrets in the store and the environment of other processes. The code of
-the pull request is not screened, and a file that the base branch's own agent
-configuration runs or includes can come from the pull request. On a repository
-where anyone can open pull requests, use `pr_review.labels`, so that someone
-who may set labels looks first, and leave `pr_review.verdict` off.
+The reviewers run read-only (`pr_review.access: read_only`, the default): they
+read the worktree and write only their review and its result, their own tools
+reach no network, and no settings, hooks or plugins of the project load.
+`DriverKind::cli()` says which CLI can (`Cli::read_only`), and each driver how:
+
+- Claude Code runs with `--restricted`, no shell, and permission rules for
+  the two files it writes. It does not read files outside the worktree.
+- Codex runs its commands in its own sandbox, with a permission profile: they see
+  the system's programs, the worktree and its Git directory, and nothing else.
+  They write in `.amaru/`, but not in the context Amaru put there. The project is
+  marked untrusted for the turn, because a trusted one brings MCP servers that run
+  outside the sandbox, and Codex remembers that trust from other turns.
+- OpenCode runs as an agent whose permissions deny every other tool, MCP servers
+  included. Nothing but OpenCode itself enforces them, and it follows a link in the
+  worktree to a file outside of it.
+- IBM Bob has no mode that could be verified, so it does not review this way.
+
+The runtime's own arguments that would give more rights are left out for these
+turns. Claude Code's `--settings` stays, with the permissions and hooks in it,
+because a sign-in can depend on it. A reviewer without a shell cannot run `git`, so
+every reviewer gets the diff and the commits as files (`pr-diff.md`, `pr-commits.md`, and in a later round
+`pr-diff-since-last-review.md`). After the turn, Amaru removes from `.amaru/`
+whatever is not a file or a directory, so that it does not follow a link that a
+sandboxed command left there (`src/lifecycle/read_only.rs`).
+
+A CLI that cannot do it, or a container that does not let it, blocks the ticket
+with a reason that says what to change; the review never falls back to more
+rights. Codex needs user namespaces: Podman's default seccomp profile allows them,
+Docker's needs `--security-opt seccomp=unconfined`. `pr_review.access: full`
+gives reviewers the rights of any other agent turn.
+
+This does not cover everything. The CLI itself reaches its model and keeps its
+sign-in, and the MCP servers that the operator gave a Claude Code or Codex
+reviewer work as in any other turn. The code of the pull request is not
+screened, so it can still talk a reviewer into a wrong verdict. On a repository
+where anyone can open pull requests, use `pr_review.labels`, so that someone who
+may set labels looks first, and leave `pr_review.verdict` off.
 
 ## Effort and the agent per phase
 
@@ -1200,8 +1229,8 @@ project's Workflows tab, and a live monitor for each run.
 - No merges. Pushes only to branches the daemon created; a rebased branch
   is pushed with `--force-with-lease`.
 - Worktrees separate changes but are not a sandbox: the agent and the checks
-  run with the daemon user's permissions. Run the daemon in a container or a
-  VM.
+  run with the daemon user's permissions, except a read-only reviewer of someone
+  else's pull request. Run the daemon in a container or a VM.
 - Provider accounts can be kept apart per project. An account, or a
   runtime's default sign-in (`default:<runtime>`), may be limited to
   projects (table `account_projects`; none: any project), and a project may
