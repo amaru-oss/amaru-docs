@@ -22,7 +22,7 @@ which workflows it supports. It is built from the routes
 | **Ticket** | `/tickets/$id` | What happened on this ticket, and what can I do? | `features/tickets` |
 | **Projects** | `/projects` | Which repositories does the daemon serve, and how? | `features/projects` |
 | **Project** | `/projects/$owner/$name` (Overview, Tasks, Settings) | How is this one repository doing? | `features/projects` |
-| **Agents** | `/agents` (Roles), `/agents/runtimes`, `/agents/accounts`, `/agents/resources`, `/agents/mcp` | Who does the work, on what, signed in as whom, with which know-how and tools? | `features/agents` |
+| **Agents** | `/agents` (Roles), `/agents/profiles`, `/agents/runtimes`, `/agents/accounts`, `/agents/resources`, `/agents/mcp` | Who does the work, on what, signed in as whom, with which know-how and tools? | `features/agents` |
 | **Role** | `/agents/roles/$id` | What is this role responsible for, and which profiles run it? | `features/agents` |
 | **Resource** | `/agents/resources/$id` | What does this skill, playbook or knowledge base say, and who uses it? | `features/agents` |
 | **MCP server** | `/agents/mcp/$id` | How does an agent reach this tool server, does it answer, and which roles use it? | `features/agents` |
@@ -51,6 +51,7 @@ App shell
 │   │   └── Role                  /agents/roles/$id?tab= (own header; sections Overview, Instructions,
 │   │                             Skills, Playbooks, Knowledge bases, MCP servers, Capabilities and permissions,
 │   │                             Evaluation criteria, Agent profiles)
+│   ├── Profiles                  /profiles?q=
 │   ├── Runtimes                  /runtimes
 │   ├── Accounts                  /accounts
 │   ├── Resources                 /resources?kind=
