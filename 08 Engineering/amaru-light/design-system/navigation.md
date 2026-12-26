@@ -132,11 +132,14 @@ Top-level pages have none; the sidebar already says where you are.
 **In-page links:**
 
 - Ticket rows link to the ticket; the whole row is the hit area, with the
-  reference link raised above it (`features/tickets/tickets-table.tsx:89`).
+  reference link raised above it (`features/tickets/tickets-table.tsx:96`).
 - Project Overview counters open Tasks filtered by group; "Agents in use" opens
   Tasks with `?agent=`; "Every setting" opens the Settings tab; Worktrees links
   to `/disk`.
 - The paused-projects notice links to `/agents` (`features/tickets/paused-projects.tsx:26`).
+- The usage-limit notice (`features/tickets/usage-limits.tsx`) stands under that
+  one, and on the page of a ticket that waits. Its **Try now** starts the work
+  again.
 - Ticket header buttons open the issue, PR and branch on GitHub (or Jira) in a new tab.
 
 ## Command palette
