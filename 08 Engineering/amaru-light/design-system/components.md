@@ -166,6 +166,14 @@ it changes this.
 - **Style:** inverted: `bg-foreground text-background rounded-sm px-2.5 py-1.5 text-label shadow-md max-w-xs`; fades on `delayed-open`.
 - **Rule (Inferred):** a tooltip adds detail; it never holds the only label of a control. Icon-only buttons still need `aria-label`.
 
+### HoverCard
+
+- **File:** `web/src/components/ui/hover-card.tsx` (Radix HoverCard). Uses: 1, `TicketLink` (`web/src/features/tickets/ticket-link.tsx`), which shows the description of a ticket's issue on the links to the ticket.
+- **Style:** `menuClass` + `w-md max-w-[calc(100vw-2rem)] p-4`. `TicketLink` adds `max-h-80 overflow-y-auto`.
+- **Timing:** opens after 500ms, so that crossing a list opens none; closes after 150ms.
+- **Keyboard:** Esc closes it. `TicketLink` also opens it when the link gets the keyboard focus.
+- **Rule:** more about a link, on hover and focus. What it shows must be reachable without it too, because touch screens and screen readers do not get it: the ticket page has the same text in its **Description** panel.
+
 ### Command
 
 - **File:** `web/src/components/ui/command.tsx` (`cmdk`). Uses: 1 (command palette).

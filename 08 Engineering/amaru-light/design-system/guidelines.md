@@ -60,6 +60,7 @@ before writing a new component.
 | A list of actions or choices from a trigger | `DropdownMenu` |
 | A choice inside a form | `Select` |
 | Extra detail on hover or focus | `Tooltip` (never the only label) |
+| More about a link on hover or focus, with formatting, links or scrolling | `HoverCard` (reachable without it too) |
 | Search across pages, tickets and actions | The command palette; do not build a second one |
 
 `Popover` exists but is unused. Prefer a Dialog or DropdownMenu unless the
