@@ -4,14 +4,14 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@5c5d370b021ade2c193e67164ef93e4f25e8a629:docs/architecture.md
+source: amaru-light@82ae7508c3eaf7cca619052cbed4627bbf73dc99:docs/architecture.md
 ---
 
 # Architecture
 
 How Amaru Light is built: its principles, components, modules and the
 ticket lifecycle in the code. For using and operating it, see the
-[documentation](https://github.com/amaru-oss/amaru-light/blob/5c5d370b021ade2c193e67164ef93e4f25e8a629/README.md#documentation).
+[documentation](https://github.com/amaru-oss/amaru-light/blob/82ae7508c3eaf7cca619052cbed4627bbf73dc99/README.md#documentation).
 
 Amaru Light is one Rust binary, `amaru`, plus the separate `amaru-guard`
 crate. It is a long-running daemon for one person: it claims GitHub or Jira
@@ -337,6 +337,22 @@ thread, it is best-effort: a token without write or triage access on the
 upstream repository is only logged (`REVIEW_REREQUEST_SKIPPED`). The project
 setting `review.rerequest` (default on) turns it off for projects that prefer a
 comment to a review request.
+
+A review or line comment whose author is not in `review.reviewers` never
+reaches the agent. The review poll records it once, in a `FEEDBACK_IGNORED`
+event that names the authors, so a ticket that keeps waiting explains itself;
+comments on the pull request's conversation and in resolved threads are not
+reported. Without `bot_login`, neither is what the pull request's author
+writes, since that is usually the daemon's own account. `amaru doctor` warns
+about a project that responds to reviews and names no reviewer.
+
+A review bot also writes notices that hold no review: CodeRabbit's "review in
+progress", its rate limit and a review it skipped (`src/lifecycle/notice.rs`
+knows them by the hidden marker their text starts with). The review poll marks such a
+review body or conversation comment of a bot account as handled, with a
+`NOTICE_SKIPPED` event, and starts no round for it. The bot may later edit the
+notice into its summary, which is then not read; its findings are line
+comments or a review of their own.
 
 With `review.resolve_threads` on, a line comment the agent leaves unanswered is
 not marked handled: it is offered once more, in a new round, until the agent
@@ -758,8 +774,22 @@ those after it, until the round ends: with a post, or a wait for new commits.
 After a post whose answer never came, only a review by the bot's own account,
 with the round's marker and on the same commit, counts as posted.
 
-A review does not contain what it reads. A reviewer has the same rights as any
-other agent turn, and is only told not to run or publish anything. The code of
+The agents of a review go without the tokens the daemon acts with
+(`src/lifecycle/secrets.rs`): `GH_TOKEN` and its variants, the token of each
+project's other tracker, and `AMARU_WEB_TOKEN`, also when the runtime's own `env`
+sets one. An MCP server that names one of them is left out of the turn. A review
+that holds the value of a secret the daemon knows blocks the ticket instead of
+being posted, with the secret's name in `REVIEW_HELD_BACK`, and a comment that says why a review stopped leaves such a reason
+out. The known secrets are those stored on the web page, the web page's token,
+and the variables of the daemon's environment and of the runtimes' `env` whose
+name ends in `TOKEN`, `KEY`, `SECRET` or `PASSWORD`, or is
+`AWS_BEARER_TOKEN_BEDROCK`. Only a value of 12 characters or more counts, and
+only as it is, not encoded or split.
+
+This does not contain a reviewer. Except for the tokens it has the rights of any
+other agent turn, and is only told not to run or publish anything. It runs as the
+daemon's user, so it can read that user's files, such as a `gh auth login`, the
+secrets in the store and the environment of other processes. The code of
 the pull request is not screened, and a file that the base branch's own agent
 configuration runs or includes can come from the pull request. On a repository
 where anyone can open pull requests, use `pr_review.labels`, so that someone
