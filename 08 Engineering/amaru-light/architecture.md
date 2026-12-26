@@ -811,7 +811,11 @@ reviewer.
   block the ticket; a comment that does not pass is left out. Each reviewer of
   `pr_review.agents` then takes a turn in a session of its own, one after the
   other: a profile's role says what it looks at, such as architecture,
-  documentation or performance. It writes `.amaru/review.md` and a verdict.
+  documentation or performance. It writes `.amaru/review.md`, and in
+  `.amaru/result.json` a verdict and `comments` on lines of the change (`path`,
+  `line`, an optional `start_line` and `body`). A comment on a line that the diff
+  does not show moves into the text of the review
+  (`src/lifecycle/pr_review/lines.rs`, `src/worktree/shown.rs`).
   A step may name its own reviewer instead (`agent`), so that each one is a
   step. The review steps of one round read the same commit, and one that the
   workflow goes back to starts over, with those after it. Its reviewer gets the
@@ -819,7 +823,10 @@ reviewer.
   comment of the person who rejected it. So does one that had finished when
   guidance started its step over.
 - **`post_review`** posts one review with a section for each reviewer of the
-  review steps since the last post. It is a
+  review steps since the last post, and with the reviewers' comments next to the
+  lines they are about. With several reviewers, each comment names its own.
+  GitHub refuses a whole review for one line it does not show; the review
+  then goes out again with all the comments in its text. It is a
   comment unless `pr_review.verdict` is on: then one reviewer that asks for
   changes decides, and an approval takes all of them. It stays a comment on the
   bot's own pull request, when newer commits came meanwhile, and when GitHub
