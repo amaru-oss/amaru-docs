@@ -1242,6 +1242,54 @@ project's Workflows tab, and a live monitor for each run.
   `default:claude-opus`. Keep a project's account apart with a stored
   account (a profile), which has a directory of its own.
 
+## Live updates of the web page
+
+The page does not poll. While it is in view it holds one request open,
+`GET /api/live`, on which the daemon sends a **notice** for each change
+(`src/changes.rs`): the kind of thing that changed and its ids, never its data.
+The page maps the notice to its queries and loads the ones on screen again from
+the usual endpoints (`web/src/lib/api/notices.ts`).
+
+- **Source.** SQLite reports every row the store writes
+  (`src/db/notices.rs`), so no write can forget to tell; the notices go out
+  once the transaction has ended. What is not in the store publishes its own:
+  the output of sign-ins and installs, the agents' sign-in state, access
+  checks, deleted worktrees, a settings reload once it applies, and why a
+  ticket does not run now (a rest after an error, its place in the queue for a
+  worker slot). The
+  command line writes from a process of its own: while a page is connected,
+  the daemon looks twice a second whether another process wrote
+  (`PRAGMA data_version`) and then tells the pages to load everything again.
+- **Transport.** Server-Sent Events, read with `fetch` so that the token goes
+  in the `Authorization` header as for every other request, never in the
+  address. The traffic goes one way; what the page does stays a `POST`. A
+  comment every 30 seconds keeps a quiet stream open.
+- **Missed notices.** Notices are numbered and the last 1,000 are kept. A page
+  that reconnects names the last one it got (`Last-Event-ID`) and gets the
+  rest. A notice of an event that was written again, as a tool's is when its
+  output arrives, says so (`changed`), and the page reads that event once
+  more. A page that missed more, reads too slowly or knew an earlier run of the
+  daemon gets `resync` instead, and loads everything on screen once.
+- **One connection per page in view.** Over HTTP/1.1 a browser opens about six
+  connections per host for all its tabs. A tab in the background closes its
+  stream and asks for what it missed when it is shown again, so many open tabs
+  do not hold up each other's requests. Six windows side by side, all in view,
+  still would; serve the page over HTTP/2 for that.
+- **Fallback.** While the stream is refused, cut or held back by a proxy, the
+  header says "Not live", what is on screen loads again every 30 seconds, and
+  the page tries again after 1, 2, 5, 10 and then every 30 seconds. The output
+  of a sign-in or an install that runs loads every 1.5 seconds meanwhile. Once
+  the stream is back, what failed to load is asked for again.
+- **How often.** Notices that come close together load a query once, at most
+  every 500 ms. A project's activity and the open step, which load much for
+  each event, wait 2 seconds between two loads.
+
+A reverse proxy in front of the daemon must pass `/api/live` on as it comes.
+Caddy and Traefik do; nginx does too, because the daemon sends
+`X-Accel-Buffering: no`, unless `proxy_ignore_headers` drops that: set
+`proxy_buffering off` for the path then. Keep the proxy's read timeout above
+30 seconds (nginx's default is 60). No WebSocket upgrade is needed.
+
 ## Modules
 
 | Module | Role |
@@ -1257,6 +1305,7 @@ project's Workflows tab, and a live monitor for each run.
 | `checks.rs` | Project checks |
 | `db.rs`, `ticket.rs`, `settings.rs` | State, ticket states and configuration |
 | `settings/stored.rs`, `db/config.rs`, `configure.rs`, `live.rs` | Settings set on the web page: provenance, storage, validated changes and the live snapshot |
+| `changes.rs`, `db/notices.rs`, `web/changes.rs` | What changed, for the open web pages: the notices kept, the rows they come from, and the stream that carries them ([Live updates](#live-updates-of-the-web-page)) |
 | `diagnostics.rs` | The checks `amaru doctor` prints and the setup shows |
 | `access.rs`, `access/rights.rs` | A project's access check: reads the repository (and the `tickets_from` one), pushes to the fork (or the repository), acts as `bot_login`, signs in to Jira with the client the daemon claims with, and warns when the account has only read access, which leaves out labels and review requests (`access/rights.rs`). The scheduler runs it when a project has no report, every 6 hours, and after a call the account may make failed; the page runs it after a project is saved and from "Test connection" (`POST /api/projects/{owner}/{name}/access`); never per turn. `live.rs` keeps the last report until a restart, only while the project's settings and the bot account are the ones checked, and drops it when the project is saved or removed or a secret changes |
 | `guard.rs` | Running the prompt guard on untrusted text |

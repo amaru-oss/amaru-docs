@@ -126,9 +126,10 @@ for controls, `rounded-lg` for cards, `rounded-xl` for dialogs.
   text for form errors.
 - **Destructive actions ask first,** with a dialog that names the consequence and
   offers a safe default (**Keep it**).
-- **The page stays live** without a reload: lists poll every 5s, a ticket every
-  3s, streamed output every 1.5s (`web/src/lib/api/queries.ts:30-34`). The header's
-  **Live** / **Offline** indicator says whether polling reaches the daemon.
+- **The page stays live** without a reload: the daemon tells it what
+  changed and it loads that again (`web/src/lib/api/live.ts`, `notices.ts`). The
+  header's **Live** / **Not live** / **Offline** indicator says whether that
+  works; a page that is not live polls every 30s.
 
 ## Responsive behaviour
 

@@ -186,15 +186,19 @@ Listed for the user on Settings → Keyboard (`features/settings/settings-page.t
 ## Connection status
 
 `web/src/components/app/connection.tsx`. The header shows whether the last
-request reached the daemon (`client.ts:33-40`, `:67-70`):
+request reached the daemon (`daemonUp` in `client.ts`) and whether its change
+notices reach the page (`liveStatus` in `live.ts`):
 
 | State | Dot | Text |
 | --- | --- | --- |
-| `up` | Success, pinging | Live |
+| `live` | Success, pinging | Live |
+| `polling` | Warning | Not live |
 | `down` | Destructive | Offline |
 | `unknown` | Muted | … |
 
-Poll intervals: lists 5s, ticket 3s, streamed output 1.5s (`web/src/lib/api/queries.ts:30-34`).
+While the page is live nothing polls: the notices say what to load again
+(`web/src/lib/api/notices.ts`). While it is not, everything on screen loads
+again every 30s, and the output of a running command every 1.5s.
 
 ## Document titles
 
