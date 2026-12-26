@@ -767,9 +767,10 @@ no access to the author's branch. It starts in one of two ways:
   nothing changed. A draft, a pull request of the bot account, one with an
   `intake.skip_labels` label and one that an unfinished ticket works on are
   left alone. With `pr_review.labels`, one of these labels asks for the
-  review. Without, every pull request opened since the setting was turned on
-  gets one: the store keeps that moment, so that turning it on does not
-  review the whole backlog.
+  review. With `pr_review.requested_from`, a review requested from one of these
+  logins does, and with both a pull request needs both. Without either, every
+  pull request opened since the setting was turned on gets one: the store keeps
+  that moment, so that turning it on does not review the whole backlog.
 - **A person**, with "Review only" in the claim dialog or
   `amaru claim … --review`, also in a project that does not enable it.
 
@@ -778,10 +779,16 @@ it is not claimed for review while a ticket opened it or works on it, and an
 issue's ticket that would adopt it blocks until the review is over. Both sides
 check in the transaction that takes the pull request (`Store::pull_owner`).
 
-A pull request that was reviewed is held until it stops asking (its label is
-removed, it becomes a draft or it closes); asking again reviews it again. Amaru
-does not remove the label itself: an account without a role on the repository
-cannot.
+A pull request that was reviewed is held until it stops asking (its label or the
+review request is removed, it becomes a draft or it closes); asking again
+reviews it again. So does a review requested anew from the bot's account, also
+while the label stays on and after the last round: a new ticket takes it, with
+rounds of its own. A request counts when it came after the ticket was claimed,
+reviewed and ended (`asked_again` in `src/lifecycle/pr_review.rs`). So one that
+no review took off, because the operator cancelled the ticket or a person
+declined the review in its workflow, does not start reviews over and over. Amaru does
+not remove the label itself: an account without a role on the
+repository cannot.
 
 The ticket runs the built-in Review workflow: `review`, `post_review`,
 then `await_review` until the next round. The labels of the pull request can
@@ -813,8 +820,9 @@ reviewer.
 - **Rounds.** `pr_review.max_rounds` is 1 unless set: a number, or
   `unlimited`. While a round is left the ticket waits in `AWAITING_REVIEW`,
   without a worker slot, reads the pull request once a poll, and starts the
-  next round when its head changes. A comment alone does not start one. The
-  ticket ends when the pull request merges or closes, or after the last round.
+  next round when its head changes or when someone asks the bot's account for
+  another review. A comment alone does not start one. The ticket ends when the
+  pull request merges or closes, or after the last round.
   The setting reaches a workflow as `post_review.more`, which says whether a
   round is left. A workflow of the project that does not read it has the rounds
   that its own connections give it. A wait for new commits ends the round, also
