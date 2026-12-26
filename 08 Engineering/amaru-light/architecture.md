@@ -783,11 +783,12 @@ A pull request that was reviewed is held until it stops asking (its label or the
 review request is removed, it becomes a draft or it closes); asking again
 reviews it again. So does a review requested anew from the bot's account, also
 while the label stays on and after the last round: a new ticket takes it, with
-rounds of its own. A request counts when it is newer than the last review and
-than a cancellation by the operator (`asked_again` in
-`src/lifecycle/pr_review.rs`), so one that no review took off does not start
-reviews over and over. Amaru does not remove the label itself: an account
-without a role on the repository cannot.
+rounds of its own. A request counts when it came after the ticket was claimed,
+reviewed and ended (`asked_again` in `src/lifecycle/pr_review.rs`). So one that
+no review took off, because the operator cancelled the ticket or a person
+declined the review in its workflow, does not start reviews over and over. Amaru does
+not remove the label itself: an account without a role on the
+repository cannot.
 
 The ticket runs the built-in Review workflow: `review`, `post_review`,
 then `await_review` until the next round. The labels of the pull request can
