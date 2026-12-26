@@ -518,6 +518,11 @@ adopted pull request goes to the branch the parent merged into, which can be
 a release branch rather than the project's base. A takeover's own pull
 request gets the same base, and the original's is never changed.
 
+Dependencies come from GitHub's own links and from the issue's body: "Depends
+on" or "Blocked by", then references to the same repository (`#12`,
+`owner/name#12`, a URL or a Markdown link), on the same line or as a bulleted
+list below.
+
 A ticket whose issue depends on others that are tickets with a pull request
 is stacked on them (`src/lifecycle/stack.rs`). On one parent, its branch
 starts from the parent's and its pull request targets it. On several, the
