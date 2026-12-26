@@ -284,7 +284,11 @@ Each step has a wall-clock budget (`step_timeout`) and an idle timeout. A
 turn of the ticket's own session that exhausts `step_timeout` is resumed
 twice (`prompts/timeout.md`), then the ticket blocks. An idle or failed turn
 is resumed after a pause (1, 5, 15, then 60 minutes); the fifth error in a
-row blocks the ticket.
+row blocks the ticket. Guidance, a reviewer's comment on the issue (which
+becomes guidance) and a new review end the pause at the next poll
+(`REST_ENDED`), each once, and the errors are counted from zero again. They do
+not end the wait for a usage limit. The ticket page and the list show the pause
+and the last error (`waits_after_error`).
 
 The ticket keeps its session from the first tool the agent runs in it. When the
 daemon stops in the middle of a turn, the next one resumes that session, with a
