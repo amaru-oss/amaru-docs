@@ -279,7 +279,7 @@ Typography has no wrapper component. Text uses the role utilities directly. See
 ### ConnectionIndicator
 
 - **File:** `web/src/components/app/connection.tsx`.
-- **States:** `up` (success dot that pings, "Live"), `down` (destructive, "Offline"), `unknown` ("…").
+- **States:** `live` (success dot that pings, "Live"), `polling` (warning, "Not live": the daemon answers but its change notices do not come through), `down` (destructive, "Offline"), `unknown` ("…").
 - **Accessibility:** an `<output>` element; the text is `sr-only` below `sm` and visible above.
 
 ### ThemeToggle
