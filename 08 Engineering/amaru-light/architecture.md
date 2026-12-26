@@ -286,6 +286,12 @@ twice (`prompts/timeout.md`), then the ticket blocks. An idle or failed turn
 is resumed after a pause (1, 5, 15, then 60 minutes); the fifth error in a
 row blocks the ticket.
 
+The ticket keeps its session from the first tool the agent runs in it. When the
+daemon stops in the middle of a turn, the next one resumes that session, with a
+note that a restart came in between (`prompts/interrupted.md`,
+`TURN_RESUMED_AFTER_RESTART`). IBM Bob names its session only at the end of a
+turn, so its first turn starts over.
+
 ### Usage limits
 
 An account that has no usage left refuses every turn until its limit resets. The
@@ -390,6 +396,14 @@ review body or conversation comment of a bot account as handled, with a
 `NOTICE_SKIPPED` event, and starts no round for it. The bot may later edit the
 notice into its summary, which is then not read; its findings are line
 comments or a review of their own.
+
+The failed jobs of a GitHub Actions run start once more before the agent gets a
+turn (`src/lifecycle/rerun.rs`), with a `CI_RERUN` event. The ticket waits for
+the run to end, and only a second failure starts a round. A review, a conflict
+or a check of another app that comes with it starts the round at once, and so
+does a re-run that GitHub refuses (`CI_RERUN_SKIPPED`). A request that fails
+for a passing reason is repeated for 10 minutes. Repeating a run needs write
+access, and `actions: write` for a fine-grained token.
 
 With `review.resolve_threads` on, a line comment the agent leaves unanswered is
 not marked handled: it is offered once more, in a new round, until the agent
