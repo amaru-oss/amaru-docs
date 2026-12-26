@@ -121,12 +121,13 @@ response as its raw JSON text and is bounded by both a fixed entry cap and a
 byte budget (least-recently-used eviction), and a pull request's gate entry is
 dropped once it is seen closed or merged, so a long-running daemon stays flat.
 
-Settings have one owner each. The daemon file (optional) declares bootstrap
-keys and, for installations managed as code, runtimes, projects and policy
-keys; those are read only on the web page. Everything else is set on the web
-page, stored in SQLite and applied at once: a change rebuilds the services
-snapshot (`Live`), which the scheduler and requests take afresh while a
-running job keeps the one it started with. `SIGHUP` reads the file again. See
+Settings have one owner each. The daemon file (optional) holds only what the
+daemon needs to start. Runtimes, projects, the policy and everything else are in
+SQLite, set on the web page or, for installations managed as code, with
+`amaru config apply`. A change on the page applies at once: it rebuilds the
+services snapshot (`Live`), which the scheduler and requests take afresh while a
+running job keeps the one it started with. `SIGHUP` reads the file and the
+stored settings again. See
 [configuration-architecture.md](configuration-architecture.md).
 
 ### Agent drivers
@@ -913,7 +914,7 @@ may set labels looks first, and leave `pr_review.verdict` off.
 ## Effort and the agent per phase
 
 A project can scale how much effort it spends on a ticket (`effort` in the
-project file, `EffortSettings` in `src/settings.rs`). A ticket has an effort
+project's settings, `EffortSettings` in `src/settings.rs`). A ticket has an effort
 `Level` (`lite < balanced < max`): its own when set, else the project's
 `default`, clamped to `max` unless a person chose it. The level is only ever
 raised, through `Ticket::raise_effort`, and a person's level is final except

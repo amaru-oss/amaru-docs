@@ -38,15 +38,14 @@ signed-in runtime exist.
 | Bootstrap | `state_dir`, `web.enabled`, `web.listen`, `github_host`, the config path | The optional daemon file and the environment: `AMARU_CONFIG`, `AMARU_STATE_DIR`, `AMARU_LISTEN`, `AMARU_GITHUB_HOST`; environment over file over default |
 | Gateway | `wanaku.enabled`, `wanaku.api_url`, `wanaku.mcp_url`, `wanaku.ui_port`, `wanaku.ui_url`, `wanaku.namespace` | The daemon file and the environment: `AMARU_WANAKU` (set by the container's entrypoint, `0` turns Wanaku off) `AMARU_WANAKU_UI_PORT` and `AMARU_WANAKU_UI_URL`; environment over file over default (off) |
 | Infrastructure | `gh`, `guard.command`, `guard.config`, `prompts/` | The daemon file, or the image's defaults |
-| Application | Projects (repository, intake, checks, review, Jira, fork), runtimes, `guard` inputs | The daemon and project files, or the store, never both for one entity |
-| Operational | `poll_interval`, `max_parallel`, timeouts, retention, `guard.on_error`, fix rounds | The daemon and project files, or the policy on the web page |
+| Application | Projects (repository, intake, checks, review, Jira, fork), runtimes, `guard` inputs | The database: the web page, or `amaru config apply` |
+| Operational | `poll_interval`, `max_parallel`, timeouts, retention, `guard.on_error`, fix rounds | The database: the policy and the projects |
 | Defaults | `base_branch`, `branch_prefix`, timeouts, a runtime's install and uninstall commands | Code defaults in `src/settings.rs`; a setting overrides them, and the setup prefills `base_branch` from the repository's default branch |
 | Secrets | The GitHub token, the Jira token, a runtime's secret variables, the web token | The environment or the secrets table; write only, never returned by an API |
 | Agent credentials | `<state>/accounts/<id>` | The agent CLI's own files; never in the database or an API |
 
 Roles, resources, profiles, accounts, workflows and their assignment
-are not file settings. They live in the store and are edited on the web
-page. Which projects an account may run on is stored with it
+live in the database too, and are edited on the web page. Which projects an account may run on is stored with it
 (`account_projects`); a project's `own_accounts_only` is a project setting.
 
 Without `-c` or `AMARU_CONFIG`, the daemon reads `./amaru.yaml` when it
@@ -58,19 +57,63 @@ state in `/data` and the page on `0.0.0.0:8765`.
 
 Settings have one owner each, never a field-level merge.
 
-- The daemon file and its project files are optional, declarative and read
-  only on the web page.
-- Runtimes, projects, the policy and secrets set on the page are stored in
-  SQLite (migration 2: the tables `runtimes`, `projects`, `settings` and
-  `secrets`).
-- `Settings::compose` (`src/settings/stored.rs`) builds the effective
-  settings at load: file entries first, then stored ones. A stored entry that
-  clashes with a file entry is left out and reported in `sources.problems`.
-  Ownership is computed (`Sources`), not stored.
-- The same serde types and `Settings::validate` check input from the files
-  and from the page, so there is one validator.
+- The daemon file is optional and holds only what the daemon needs to start.
+- Runtimes, projects, the policy and secrets are stored in SQLite (the tables
+  `runtimes`, `projects`, `settings` and `secrets`). Runtimes and projects have
+  ids. What is referenced or filtered on has its own column; groups such as
+  `intake`, `checks` and `review` are typed JSON columns.
+- References are foreign keys (migration 16, `src/db/migrate/references.rs`): a
+  project's `agent` and `review.reviewer_agent` are profiles, a runtime's
+  `instructions` is a resource, and accounts are limited to projects by id. A
+  runtime's name given as a project's agent stands for that runtime's plain
+  profile. Tickets, workflow steps, `effort` and `pr_review.agents` may still
+  name a runtime, and a rename rewrites those names. A rename is refused while
+  a job may still start a turn on the runtime.
+- `Settings::compose` (`src/settings/stored.rs`) lays the stored settings on the
+  daemon file's. A stored entry that does not hold is left out and reported in
+  `sources.problems`.
+- The same serde types and checks take input from the page and from
+  `amaru config apply`, so there is one validator.
 - Stored values are JSON, upgraded by migrations (`src/db/migrate.rs`, counted
   by `PRAGMA user_version`) in the way the stored workflow JSON is.
+
+## Files of an earlier version
+
+For one release, a daemon file may still declare runtimes (`agents`),
+`projects` and policy keys (`src/settings/declared.rs`). They move into the
+database at the first start (`src/configure/adopt.rs`):
+
+- The first time, the file replaces a copy stored from the web page. The file
+  was in force until then and the copy was ignored, so the upgrade changes no
+  setting in force, such as the prompt guard. The problems say what was replaced.
+- After that the database wins. An entry that the file declares differently is
+  reported, and one deleted on the page does not come back.
+- The log and a banner name what to remove from the file. An entry that could
+  not be taken is not among them, and the problems say why.
+
+The next release refuses these keys and removes the adoption (steps 3 and 4 of
+the migration in amaru-light#269).
+
+An earlier version does not start on a database that this one has opened: copy
+`amaru.db` before the upgrade.
+
+## Export and apply
+
+`amaru config export` writes the runtimes, the projects, the profiles they name
+and the policy as one YAML document, and `amaru config apply [--dry-run]` takes
+it (`src/configure/transfer.rs`).
+
+- An export has no secrets: a runtime's variables have no values, accounts are
+  named by id, and the projects they are limited to are left out.
+- An apply is one transaction. It creates and changes what the document names,
+  and deletes nothing. A running daemon takes the change on `SIGHUP` or at its
+  next start.
+- An account that may not run on a project is a warning, not an error: limiting
+  one needs the project to be there. The project's tickets block until its
+  accounts are set on the page.
+- The container applies `/config/amaru-config.yaml` at each start, when there is
+  one, so what it names wins over a change on the page. A file that cannot be
+  applied stops the start.
 
 ## Live changes
 
@@ -81,7 +124,8 @@ Settings have one owner each, never a field-level merge.
   then rebuilds the snapshot (`src/configure.rs`).
 - The scheduler and every request take the current snapshot. A job keeps the
   snapshot it started with, so one turn never sees a mixed configuration.
-- `SIGHUP` reads the daemon file and the stored settings again. `state_dir`
+- `SIGHUP` reads the daemon file and the stored settings again, also after
+  `amaru config apply`. `state_dir`
   and `web.listen` keep their values until a restart.
 
 ## Secrets
@@ -121,29 +165,25 @@ The state is the key `setup` in the `settings` table: `completed_at` and
 projects when it starts is marked `existing`.
 
 Other endpoints for settings: `GET|PUT /api/settings/policy`, answering
-`{effective, stored, file_keys}`; `POST /api/projects`; and
+`{effective, stored}`; `POST /api/projects`; and
 `GET|POST /api/runtimes`. `PUT /api/runtimes/{name}` without `env` or
 `setup` keeps the stored ones, so the page can change a runtime's command
 and extra arguments without ever seeing its variable values.
 
 ## Decisions
 
-- **File-managed entities** are strictly read only on the web page.
-- **Per-project YAML files** stay a supported format.
+- **The database owns runtimes, projects and the policy.** Settings as code go
+  through `amaru config apply`; nothing on the page is read only because of a
+  file.
 - **`max_parallel`** stays capped at 4 (`MAX_PARALLEL`).
 - **The guard** is on by default. A guard that cannot start no longer stops
   the daemon: it warns, and tickets that need screening block as `on_error`
   says.
-- **`review.*`** has no editors on the page. The project editor covers the
-  repository, intake, agent and checks, and keeps every other key as stored.
+- **Every project setting** has an editor on the page.
 - **One shared web token.** There are no user accounts or roles.
 
 ## Deferred
 
-- Detaching a file-managed entity so the page owns it.
-- `amaru config export` and `amaru config apply`.
 - `GET /api/runtimes/detect`.
-- Moving a runtime's `instructions` into resources.
 - A `setup_version` banner for decisions a new release adds.
-- Folding the `agent_choices` project scope into stored projects.
 - Retiring the per-project `review.self` in favour of workflows.
