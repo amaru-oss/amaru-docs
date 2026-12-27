@@ -1556,8 +1556,11 @@ otherwise:
 - **Resolving.** At the end of each transaction that wrote a ticket or a request
   of its run, the store compares the ticket's alert with what the ticket waits
   for then (`settle` in `src/db/notifications.rs`), so no way out of a state has to
-  remember it. A sign-in alert is resolved by the poll that finds the agent
-  signed in, or no longer defined; a cron job's by a run that succeeds, or when the job is
+  remember it. A turn that fails because its agent is signed out opens a sign-in
+  alert, and so does the poll that finds an agent signed out that a project or
+  ticket uses. The poll that finds it signed in, no longer defined or (for an
+  alert of a poll) no longer used resolves it. The session of a ticket can be on
+  another account than the agent has now: that one has to be signed in as well; a cron job's by a run that succeeds, or when the job is
   deleted.
 - **Persistence.** A notification is written in the transaction of its cause, with
   or without a page connected. It names the last event or cron log it took in
