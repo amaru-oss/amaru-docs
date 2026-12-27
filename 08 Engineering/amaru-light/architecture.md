@@ -302,7 +302,11 @@ The ticket keeps its session from the first tool the agent runs in it. When the
 daemon stops in the middle of a turn, the next one resumes that session, with a
 note that a restart came in between (`prompts/interrupted.md`,
 `TURN_RESUMED_AFTER_RESTART`). IBM Bob names its session only at the end of a
-turn, so its first turn starts over.
+turn, so its first turn starts over. Guidance in the prompt of the turn that was
+cut off is given again (`Store::interrupted_guidance`), since nobody knows
+whether the agent got to it and the session may not resume. So is guidance in
+the prompt of a turn that failed before the agent did anything; the ticket then
+keeps the session it had before that turn, if any (`GUIDANCE_TAKEN_BACK`).
 
 ### Usage limits
 
