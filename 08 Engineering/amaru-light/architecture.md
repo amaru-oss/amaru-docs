@@ -1338,6 +1338,66 @@ Caddy and Traefik do; nginx does too, because the daemon sends
 `proxy_buffering off` for the path then. Keep the proxy's read timeout above
 30 seconds (nginx's default is 60). No WebSocket upgrade is needed.
 
+## Notifications
+
+A ticket's events say everything that happened. A **notification** is the part
+of it a person should know, and it is kept:
+
+| Kind of information | Meaning | Where it lives |
+| --- | --- | --- |
+| Technical event | Something happened | `events` |
+| Notification | Worth telling the user | `notifications` |
+| Actionable alert | A notification that waits until someone acts or its cause goes away | `notifications`, with severity `action_required` |
+
+The severities are `action_required`, `error`, `success` and `info` (which
+nothing makes yet). `src/notify.rs` decides, in pure functions; a kind of event it
+does not list makes nothing, so a new kind is silent until someone decides
+otherwise:
+
+| Source | Notification |
+| --- | --- |
+| `STATE` to `AWAITING_REVIEW` | Action required; none for a ticket that reviews a pull request, which waits for its author |
+| `INTERVENTION_OPENED` (approval, input, question, unblock) | Action required, with the request as the description |
+| `STATE` to `BLOCKED` | Action required, with the ticket's reason as the description |
+| `AGENT_SIGNED_OUT`, `WAITING_FOR_SIGN_IN` | Action required, one for the agent whichever tickets wait for it |
+| `RUN_FINISHED` with status `succeeded`, `STATE` to `DONE` | Success, one for both |
+| `RUN_FINISHED` with status `failed` | Error, merged into the alert of the block that follows |
+| `ERROR` with no retry left | Error, merged into the alert of the block that follows |
+| A cron job's run that ended with another exit code than 0 | Error |
+| `ERROR` that is retried, `RUN_FINISHED` with status `cancelled`, `CANCELLED`, agent output, steps, the guard, settings, … | None |
+
+- **Subject.** Each notification has a subject, such as `ticket:12:attention`,
+  `ticket:12:finished`, `agent:claude:sign_in` or `cron:3:failed`, with at most
+  one unresolved notification. The same thing again changes that one (its text,
+  time and `count`); another cause, such as a block after a review, resolves it
+  and makes a new one. A ticket blocked for a request of its workflow keeps the
+  request's alert.
+- **Read** is what the user does, and **resolved** what the daemon does: an
+  approval that was read still waits. A change that shows makes a notification
+  unread again; one that does not leaves it read.
+- **Resolving.** At the end of each transaction that wrote a ticket or a request
+  of its run, the store compares the ticket's alert with what the ticket waits
+  for then (`settle` in `src/db/notifications.rs`), so no way out of a state has to
+  remember it. A sign-in alert is resolved by the poll that finds the agent
+  signed in, or no longer defined; a cron job's by a run that succeeds, or when the job is
+  deleted.
+- **Persistence.** A notification is written in the transaction of its cause, with
+  or without a page connected. It names the last event or cron log it took in
+  (`source`) and does not copy the payload; a source is never taken in twice.
+- **First start.** Nothing is made of the events from before there were
+  notifications. Each ticket that waits for a person gets one alert.
+- **Scope.** What is read belongs to the daemon, not to a person: there is one API
+  token and no user accounts, so everyone who uses the page shares it.
+- **Retention.** The cron engine's tick deletes what was read or resolved more
+  than 30 days ago, never an alert that still waits, and never the events.
+
+`GET /api/notifications` lists them, newest first, with a `filter` (`all`,
+`action_required`, `errors` or `activity`), a `before` cursor and the count of all
+unread ones. `POST /api/notifications/{id}/read` reads one, and
+`POST /api/notifications/read` those up to `up_to`, the newest one the user saw.
+The page hears of each change through the `notifications`
+[notice](#live-updates-of-the-web-page).
+
 ## Modules
 
 | Module | Role |
@@ -1353,6 +1413,7 @@ Caddy and Traefik do; nginx does too, because the daemon sends
 | `checks.rs` | Project checks |
 | `db.rs`, `ticket.rs`, `settings.rs` | State, ticket states and configuration |
 | `settings/stored.rs`, `db/config.rs`, `configure.rs`, `live.rs` | Settings set on the web page: provenance, storage, validated changes and the live snapshot |
+| `notify.rs`, `db/notifications.rs`, `web/notifications.rs` | What a person needs to know: the rules, the notifications kept and when they are resolved, and their API ([Notifications](#notifications)) |
 | `changes.rs`, `db/notices.rs`, `web/changes.rs` | What changed, for the open web pages: the notices kept, the rows they come from, and the stream that carries them ([Live updates](#live-updates-of-the-web-page)) |
 | `diagnostics.rs` | The checks `amaru doctor` prints and the setup shows |
 | `access.rs`, `access/rights.rs` | A project's access check: reads the repository (and the `tickets_from` one), pushes to the fork (or the repository), acts as `bot_login`, signs in to Jira with the client the daemon claims with, and warns when the account has only read access, which leaves out labels and review requests (`access/rights.rs`). The scheduler runs it when a project has no report, every 6 hours, and after a call the account may make failed; the page runs it after a project is saved and from "Test connection" (`POST /api/projects/{owner}/{name}/access`); never per turn. `live.rs` keeps the last report until a restart, only while the project's settings and the bot account are the ones checked, and drops it when the project is saved or removed or a secret changes |
