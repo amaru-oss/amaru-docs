@@ -289,7 +289,9 @@ row blocks the ticket. Guidance, a reviewer's comment on the issue (which
 becomes guidance) and a new review end the pause at the next poll
 (`REST_ENDED`), each once, and the errors are counted from zero again. They do
 not end the wait for a usage limit. The ticket page and the list show the pause
-and the last error (`waits_after_error`).
+and the last error (`waits_after_error`). An automated notice of a listed review
+bot, such as its rate limit, is no such comment (`is_bot_notice`): it neither
+ends a pause nor unblocks a ticket.
 
 A turn is over when the agent wrote `.amaru/result.json` in it and the CLI's
 stream says so. A task that the agent left in the background can keep the CLI
