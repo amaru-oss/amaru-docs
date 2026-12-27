@@ -954,6 +954,51 @@ screened, so it can still talk a reviewer into a wrong verdict. On a repository
 where anyone can open pull requests, use `pr_review.labels`, so that someone who
 may set labels looks first, and leave `pr_review.verdict` off.
 
+### Backporting merged pull requests
+
+A ticket with the goal `Backport` (`src/lifecycle/backport.rs`) puts the change of
+a merged pull request on another branch, in a pull request of its own against that
+branch. Its kind, `Kind::Backport(branch)`, holds the branch, so a pull request has
+one unfinished ticket for each branch it goes to. It starts in one of two ways:
+
+- **Intake** (`src/scheduler/backports.rs`), when the project sets
+  `backport.enabled`. Each poll lists the 100 closed pull requests that changed
+  last, in one conditional request that costs no rate limit while nothing changed.
+  A label with `backport.label_prefix` (`backport/`) names a branch: `backport/3.x`
+  asks for one to `3.x`. Only what merged since the setting was turned on counts,
+  a label of `intake.skip_labels` leaves a pull request alone, and each label asks
+  once: whatever became of its ticket, only a person starts another.
+- **A person**, with `amaru backport owner/name#12 3.x 4.x` or
+  `POST /api/prs/{owner}/{name}/{number}/backport` and
+  `{"target_branches": ["3.x"]}`, also in a project that does not enable it.
+  Nothing is queued unless the pull request merged and every branch exists.
+
+The ticket runs the built-in Backport workflow, or the one that the assignment gives
+to backports:
+
+- **`cherry_pick`** starts the branch from the target branch and picks the change with
+  `git cherry-pick -x` (`src/worktree/backport.rs`). What the change is depends on
+  how the pull request merged. A merge commit gives the commits of its second
+  parent, or itself with `-m 1` when some of those are merges. A squash is one
+  commit. A rebase merge is as many commits of the base branch as have the author and
+  date of the pull request's own. So neither the head branch nor the fork has to be
+  there still. A pull request of 250 commits or more blocks, since GitHub does not
+  list them all. A commit that changes nothing on the target branch is left out, and
+  when none is left the ticket is done without a pull request. A step that runs again
+  picks only what the branch does not name in an `(cherry picked from commit …)` line.
+- **Without a conflict**, the checks run and the pull request opens: no agent takes a
+  turn.
+- **With a conflict**, the pick is taken back, and an agent step gets the command to run
+  again and the files that conflict. Its context has what the pull request says
+  (screened by the prompt guard), its diff, and how the files it touches differed
+  between the two branches. A self review and the checks follow. Another failure of
+  the pick is an error, never a conflict.
+
+The review of the new pull request goes on as for any other. Amaru puts no label on the
+merged pull request, since several backports share it, but it comments there: the link
+to each new pull request, and why a ticket is blocked. An answer there reaches every
+blocked backport of that pull request.
+
 ## Effort and the agent per phase
 
 A project can scale how much effort it spends on a ticket (`effort` in the
@@ -1108,14 +1153,14 @@ at publish rather than failing a run into the default branch.
   (`src/workflow/validate.rs`) and freezes it. A run pins the version it
   started with, so later edits never change it.
 - **Intake, assignment and workflow are apart.** The intake
-  (`src/scheduler/intake.rs`, `src/scheduler/reviews.rs`) finds the items to
-  work on, and does not know what runs them. The project's assignment
+  (`src/scheduler/intake.rs`, `src/scheduler/reviews.rs`,
+  `src/scheduler/backports.rs`) finds the items to work on, and does not know what runs them. The project's assignment
   (`Store::workflow_for`, table `project_workflows`) says which workflow runs
-  an item, by its type (`Item`: an issue, or a pull request to review) and
-  labels. The workflow does the work, and does not know which filter brought
+  an item, by its type (`Item`: an issue, a pull request to review, or one to
+  backport) and labels. The workflow does the work, and does not know which filter brought
   the item in. The assignment is an ordered list of rows. The first one whose
   label the item has decides, whatever the order of the item's own labels, then
-  the row for any other label, then the built-in Default or Review. The label of
+  the row for any other label, then the built-in Default, Review or Backport. The label of
   `intake.analyze_label` has a row that runs Analysis until the project saves
   another one for it. A row takes only a workflow that suits its item type
   (`Item::run_by`), and a workflow with rows takes no version that would not
@@ -1151,7 +1196,8 @@ at publish rather than failing a run into the default branch.
   agent step wrote it). A ticket whose workflow does nothing else
   (`Graph::only_analyzes`) is an analysis ticket, as one claimed for analysis
   is. In the same way, a pull request to review runs only a workflow
-  that does nothing but review (`Graph::only_reviews`), and an issue never does. Validation keeps the review
+  that does nothing but review (`Graph::only_reviews`), and a backport only one with a
+  `cherry_pick` step (`Graph::backports`); an issue runs neither. Validation keeps the review
   steps apart from steps that change code, and asks for a review step on every
   way to a `post_review`. Nothing closes an issue whose
   workflow ended without a pull request, so it is not claimed again while it
