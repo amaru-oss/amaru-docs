@@ -18,7 +18,7 @@ Today it starts, answers `GET /v1/health` and stops. It does no work and is not 
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, and the secrets sealed in it |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, and the commands it did |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
 | `adapters` | The log and the system's signals. Forges, trackers and the container engine come here |
@@ -68,7 +68,28 @@ The table `secrets` has a name, the id of a key, the sealed value and a time. Th
 - **A change of the key**, `amaru-runtime secrets change-key`, needs a stopped Runtime. It first opens every record, and changes nothing when one is damaged. Then it writes the new key next to the old one, seals every record again in one transaction, and then removes the old key from the file. After an interruption at any point the next start finishes it.
 - **Backups.** A copy of the database alone gives no value away. A copy of the whole state folder has the key too, unless `AMARU_RUNTIME_KEY_FILE` puts it elsewhere. After a change of the key, older copies of the database still need the old key.
 
-Not built yet: the operations of `openapi/runtime.yaml` for secrets, which need the HTTP server ([amaru-light#523](https://github.com/amaru-oss/amaru-light/issues/523)), the key store of the system as a place for the key, and the delivery of a secret to a workload. Two Runtimes on one PostgreSQL database need the same key file, and both have to be stopped for a change of the key.
+Not built yet: the operations of `openapi/runtime.yaml` for secrets, which need sign-in ([amaru-light#524](https://github.com/amaru-oss/amaru-light/issues/524)), the key store of the system as a place for the key, and the delivery of a secret to a workload. Two Runtimes on one PostgreSQL database need the same key file, and both have to be stopped for a change of the key.
+
+## HTTP API
+
+The contract is `openapi/runtime.yaml` of `amaru`. Runtime gets it from the crate `amaru-contracts`, pinned to a release tag in `runtime/Cargo.toml`.
+
+- **What is served** is the table in `api/operations.rs`. Everything else in the contract is in `api/not-built.txt`, by the issue that builds it. A test compares both with the contract, and another tries every method on every path of it. So an operation that a new contract adds fails the test until someone lists or builds it.
+- **No sign-in yet.** Until [amaru-light#524](https://github.com/amaru-oss/amaru-light/issues/524) a test refuses to serve an operation that needs one. Today that leaves `GET /v1/health`.
+- **A request body** is checked against its JSON Schema before a handler gets it as a generated type. It has to be `application/json` and at most 1 MiB. `details.problems` of the answer has the same ids as the fixtures of the contracts.
+- **A failure** is `Error.json` with the status that the contract gives its code. What went wrong inside is only in the log, as `request_failed` with the operation.
+- **Pages.** `nextCursor` holds the sort key of the last item, in base64url. A list looks up one item more than the page has, to know whether there is a next one.
+- **Revisions.** An `expectedRevision` that is not the stored one is a conflict, with `currentRevision` in the details.
+
+### Commands that come twice
+
+A command has an `idempotencyKey`. The table `commands` has the operation, the key, a digest and the answer ([0058](../../03%20Decisions/0058-command-idempotency-conflicts-and-retention.md)).
+
+- The digest is SHA-256 over the path and the canonical JSON of the body, so spaces and the order of fields do not count. The same key with another digest is a conflict.
+- The command, its changes and its answer are one transaction. A failure or a kill leaves nothing, and the key is free again.
+- When two arrive together, the second waits and gets the answer of the first. Entries do not expire.
+- An answer is stored as it was sent. An operation that answers with something secret, such as an enrollment code, must not store it this way.
+- The digest does not have the caller yet. Sign-in has to add it.
 
 ## Log
 
