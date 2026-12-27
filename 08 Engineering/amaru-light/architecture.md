@@ -778,7 +778,7 @@ other people's pull requests, analyses or cron jobs.
 - Once the agent's turn is over and before the checks run, each commit made
   since the last push gets one `Co-authored-by` line for each co-author
   (`Workspace::add_co_authors` in `src/worktree/attribution.rs`). That writes
-  these commits again, so their ids change; `address_review` tells the agent to
+  these commits again, signed if Git is set to sign, so their ids change; `address_review` tells the agent to
   give none in a reply. Commits that were pushed before, a collaborator's among
   them, keep their message, also when a rebase copies them. An unfinished rebase
   waits until it is finished or aborted.
