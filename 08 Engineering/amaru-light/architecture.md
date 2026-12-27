@@ -613,7 +613,7 @@ A ticket enters the queue through one of four origins (`Origin` in
 | --- | --- |
 | `Manual` | Claimed by a person from the CLI or the web page |
 | `Milestone` | Picked up from a GitHub milestone |
-| `Autonomous` | Picked up by label (`intake.label`) |
+| `Autonomous` | Picked up by label (`intake.label`), or as a failed build (`intake.broken_builds`) |
 | `Adopted` | An existing pull request the daemon takes over |
 
 When an issue already has an open PR that addresses it, its ticket adopts
@@ -649,8 +649,10 @@ does not hold its issue.
 
 A ticket's `number` names what its `kind` says (`Kind` in
 `forge/src/issue.rs`): a GitHub issue of the project, a Jira issue (with its key
-in `key`), an issue or pull request of the `tickets_from` repository, or an
-adopted pull request. `Ticket::subject()` turns the two into a `Subject`,
+in `key`), an issue or pull request of the `tickets_from` repository, an
+adopted pull request, or a CI run that failed. `Ticket::item()` is the issue or pull
+request that takes the ticket's comments and labels: a failed build has none until
+an issue reports it. `Ticket::subject()` turns the two into a `Subject`,
 which names the item in logs and prompts, links it, and says how the pull
 request refers to it (`Closes`, `Fixes`, `Tests for` or `Part of`).
 
@@ -911,6 +913,35 @@ screened, so it can still talk a reviewer into a wrong verdict. On a repository
 where anyone can open pull requests, use `pr_review.labels`, so that someone who
 may set labels looks first, and leave `pr_review.verdict` off.
 
+### Broken builds of the base branch
+
+With `intake.broken_builds`, a GitHub Actions workflow that fails on the base branch
+is a work item of its own (`Kind::Build`, whose number is the CI run). The setting is
+refused together with `jira` or `tickets_from`.
+
+- **Intake** (`src/scheduler/builds.rs`). Each poll of the autonomous intake looks at the
+  newest run of each CI workflow, with one conditional request for each of the events
+  that count: `push`, `schedule` and `workflow_dispatch`. Runs of pull requests do
+  not count, since a fork's branch may have the name of the base branch. A run older
+  than 7 days gets no ticket. There is one ticket for each CI workflow: while it is
+  open, or the issue it opened is, a later failure starts no other. After a ticket
+  that ended without a fix, the CI workflow has to pass before a new failure counts.
+- **`retry_build`** runs the failed jobs once more, with the rules and events of the
+  second try on a pull request (`src/lifecycle/rerun.rs`), and waits for the result
+  without a worker slot. It reports `passed`. A newer run of the same CI workflow decides
+  too. An account that may not run jobs again goes on at once.
+- **`report_build`** opens an issue with the failed jobs, the end of their logs and,
+  after a step that could not fix the build, why. It puts the step's `labels` on the
+  issue; when the account may not, the ticket's history says so.
+  The intake leaves the issue alone while the ticket that opened it still runs, and
+  Amaru closes it when the build passes again, unless work on it has started.
+
+Three built-in workflows (`src/workflow/builtin/builds.rs`) start with `retry_build` and
+end when the build passes after all. **Fix build**, the default, fixes the build in a
+pull request and opens an issue only when it cannot. **Report build** only opens the
+issue, and **Report and fix build** opens it and fixes the build in the same ticket. The
+prompt guard screens the logs like the text of an issue.
+
 ## Effort and the agent per phase
 
 A project can scale how much effort it spends on a ticket (`effort` in the
@@ -1065,14 +1096,14 @@ at publish rather than failing a run into the default branch.
   (`src/workflow/validate.rs`) and freezes it. A run pins the version it
   started with, so later edits never change it.
 - **Intake, assignment and workflow are apart.** The intake
-  (`src/scheduler/intake.rs`, `src/scheduler/reviews.rs`) finds the items to
-  work on, and does not know what runs them. The project's assignment
+  (`src/scheduler/intake.rs`, `src/scheduler/reviews.rs`,
+  `src/scheduler/builds.rs`) finds the items to work on, and does not know what runs them. The project's assignment
   (`Store::workflow_for`, table `project_workflows`) says which workflow runs
-  an item, by its type (`Item`: an issue, or a pull request to review) and
-  labels. The workflow does the work, and does not know which filter brought
+  an item, by its type (`Item`: an issue, a pull request to review, or a broken
+  build) and labels. A broken build goes by the name of its CI workflow instead of a label. The workflow does the work, and does not know which filter brought
   the item in. The assignment is an ordered list of rows. The first one whose
   label the item has decides, whatever the order of the item's own labels, then
-  the row for any other label, then the built-in Default or Review. The label of
+  the row for any other label, then the built-in Default, Review or Fix build. The label of
   `intake.analyze_label` has a row that runs Analysis until the project saves
   another one for it. A row takes only a workflow that suits its item type
   (`Item::run_by`), and a workflow with rows takes no version that would not
@@ -1108,7 +1139,8 @@ at publish rather than failing a run into the default branch.
   agent step wrote it). A ticket whose workflow does nothing else
   (`Graph::only_analyzes`) is an analysis ticket, as one claimed for analysis
   is. In the same way, a pull request to review runs only a workflow
-  that does nothing but review (`Graph::only_reviews`), and an issue never does. Validation keeps the review
+  that does nothing but review (`Graph::only_reviews`), and a broken build only one that
+  retries or reports a build (`Graph::runs_on_builds`); an issue runs neither. Validation keeps the review
   steps apart from steps that change code, and asks for a review step on every
   way to a `post_review`. Nothing closes an issue whose
   workflow ended without a pull request, so it is not claimed again while it
@@ -1404,7 +1436,7 @@ The page hears of each change through the `notifications`
 | --- | --- |
 | `bin/amaru.rs`, `app.rs` | Command line and wiring |
 | `actions.rs` | What a person can do to tickets, shared by the CLI and the web interface |
-| `scheduler.rs`, `scheduler/` | Intake of issues and of pull requests to review, the run loop, keeping tickets in step with GitHub, taking work only for agents that are signed in and have usage left |
+| `scheduler.rs`, `scheduler/` | Intake of issues, of pull requests to review and of broken builds, the run loop, keeping tickets in step with GitHub, taking work only for agents that are signed in and have usage left |
 | `lifecycle/` | Steps, turns, review rounds, analysis, reviews of other people's pull requests, guidance, screening |
 | `workflow/`, `db/workflows.rs`, `lifecycle/graph.rs`, `lifecycle/graph/` | Workflow graphs, their checks and planning; versions, runs and requests in the store; running a ticket through its workflow |
 | `agent/` | Claude Code, Codex, IBM Bob and OpenCode drivers |
