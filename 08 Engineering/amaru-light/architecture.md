@@ -291,6 +291,13 @@ becomes guidance) and a new review end the pause at the next poll
 not end the wait for a usage limit. The ticket page and the list show the pause
 and the last error (`waits_after_error`).
 
+A turn is over when the agent wrote `.amaru/result.json` in it and the CLI's
+stream says so. A task that the agent left in the background can keep the CLI
+open: it gets 10 seconds to exit or to go on (`LINGER` in
+`support/src/process.rs`), and is then stopped, and the turn counts as one that
+ended well. Without the file, a CLI that stays open waits for the idle timeout,
+since the agent may be waiting for its own task.
+
 The ticket keeps its session from the first tool the agent runs in it. When the
 daemon stops in the middle of a turn, the next one resumes that session, with a
 note that a restart came in between (`prompts/interrupted.md`,
@@ -355,6 +362,12 @@ QUEUED -> WAITING (a dependency has no pull request yet, or the dependencies'
                    pull requests conflict with each other) -> QUEUED
 any state -> BLOCKED (reason posted on the issue) | CANCELLED (issue closed)
 ```
+
+A ticket ends with its own pull request at any step: `DONE` when it merged,
+`CANCELLED` when it was closed (`ended_pull` in `src/lifecycle/review.rs`). The
+scheduler reads the pull request of a working ticket at every poll and stops its
+job, and the job reads it when it starts and before it pushes. A person who
+retries or guides a ticket whose pull request was closed gets a new one.
 
 `PLANNING` is the Default workflow's first step (`SystemAction::Plan`); it does
 plan work only when a project opts into the plan phase (`plan` or the effort
