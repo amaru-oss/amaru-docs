@@ -49,3 +49,8 @@ Load Light's `examples/` with the importer. Test two edits of the same revision.
 ## Acceptance gate
 
 Every Light key is imported, renamed or reported by name. None is dropped in silence.
+
+## Progress
+
+- The settings file of Runtime is built: four keys, an unknown key is an error, and a relative state folder becomes absolute ([amaru-light#691](https://github.com/amaru-oss/amaru-light/pull/691), [CI run](https://github.com/amaru-oss/amaru-light/actions/runs/52151546508)). See [Architecture of amaru-runtime](../08%20Engineering/amaru-runtime/architecture.md).
+- Projects and policy as records are not built, so the gate is not passed.
