@@ -157,7 +157,7 @@ it changes this.
 
 ### Popover
 
-- **File:** `web/src/components/ui/popover.tsx`. `menuClass` + `w-72 p-4`. **Uses: 0.**
+- **File:** `web/src/components/ui/popover.tsx`. `menuClass` + `w-72 p-4`. **Uses:** the panel of NotificationBell.
 
 ### Tooltip
 
@@ -289,6 +289,13 @@ Typography has no wrapper component. Text uses the role utilities directly. See
 - **File:** `web/src/components/app/connection.tsx`.
 - **States:** `live` (success dot that pings, "Live"), `polling` (warning, "Not live": the daemon answers but its change notices do not come through), `down` (destructive, "Offline"), `unknown` ("…").
 - **Accessibility:** an `<output>` element; the text is `sr-only` below `sm` and visible above.
+
+### NotificationBell
+
+- **File:** `web/src/features/notifications/notification-bell.tsx`.
+- **Purpose:** the notification center: a bell with the unread count (`99+` at most, no badge at zero) and its panel, a Popover, or a Sheet below `sm`.
+- **Where:** in the top bar of every page, also of full-screen ones, which have no app shell.
+- **Accessibility:** the count is in the button's name. A new alert that needs action is announced once; the count is never announced.
 
 ### ThemeToggle
 
