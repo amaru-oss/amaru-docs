@@ -302,7 +302,11 @@ The ticket keeps its session from the first tool the agent runs in it. When the
 daemon stops in the middle of a turn, the next one resumes that session, with a
 note that a restart came in between (`prompts/interrupted.md`,
 `TURN_RESUMED_AFTER_RESTART`). IBM Bob names its session only at the end of a
-turn, so its first turn starts over.
+turn, so its first turn starts over. Guidance in the prompt of the turn that was
+cut off is given again (`Store::interrupted_guidance`), since nobody knows
+whether the agent got to it and the session may not resume. So is guidance in
+the prompt of a turn that failed before the agent did anything; the ticket then
+keeps the session it had before that turn, if any (`GUIDANCE_TAKEN_BACK`).
 
 ### Usage limits
 
@@ -637,7 +641,11 @@ issue already has an open pull request from someone else, claimed by a
 person or picked up by label or milestone, blocks and names the pull
 request (`ImplementationData::awaiting_mode`). Claiming it again with a mode,
 on the ticket's page, from the claim dialog or with `amaru claim … --babysit` / `--takeover`,
-settles the choice and lets it go on. The claim dialog is the exception for the
+settles the choice and lets it go on. The choice holds for the pull request the
+ticket named (`ImplementationData::mode_for`): when that one is closed by then
+and another one addresses the issue, the ticket asks again about the other one.
+A mode given with the first claim, before the ticket asked, is for whichever
+open pull request addresses the issue. The claim dialog is the exception for the
 daemon's own work — a pull request it authored, or an issue whose open
 pull requests are all on its own repository: it hides the choice and
 babysits implicitly, since the daemon can always push to its own branch.
@@ -765,10 +773,14 @@ The slots are served by step, not by arrival (`src/scheduler/slots.rs`).
 When one frees, it goes to the waiting job whose ticket is nearest done:
 `PUBLISHING`, then `ADDRESSING_REVIEW`, `SELF_REVIEW`, `CHECKING`,
 `IMPLEMENTING`, `ANALYZING` and `PLANNING`, `PREPARING` and `QUEUED` last. A
-ticket that
-others are stacked on ranks one step higher, and a waiting job gains one
-step for every 20 minutes it waits, so that new tickets are not starved;
-ties go by arrival. `dispatch` asks for the slots of the tickets it starts
+ticket that others are stacked on ranks one step higher. A waiting job gains
+one step for every 20 minutes it waits, up to the rank of `CHECKING`: an old
+ticket goes before younger ones, but never before work at its checks or
+further. Among tickets that waited that long, the one nearer done goes first,
+and then the one that came first. Checks that run again because the branch
+changed (`Ticket::recheck`) rank as `PUBLISHING`. A self review with nothing to
+do leaves the ticket in the state it is in, and so on its slot, and waits for
+no usage limit. `dispatch` asks for the slots of the tickets it starts
 in one batch, so that tickets started together (after a restart, say) are
 served by step too, even when slots are free; a job that asks inside a
 batch only says it waits once the batch closes and it is still waiting.

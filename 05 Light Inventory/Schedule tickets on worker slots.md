@@ -28,7 +28,7 @@ Decides which ticket works next and keeps heavy work within the machine's limits
 
 ## Current behavior
 
-At most 4 slots. The ticket nearest to done goes first, and waiting raises the rank every 20 minutes. No work is taken for an agent that is signed out. `drain` works until nothing is left and stops.
+At most 4 slots. The ticket nearest to done goes first, and waiting raises the rank every 20 minutes, up to the rank of the checks. No work is taken for an agent that is signed out. `drain` works until nothing is left and stops.
 
 ## Rationale
 
