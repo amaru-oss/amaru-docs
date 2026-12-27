@@ -48,3 +48,8 @@ Port `picks_up_where_it_stopped_after_a_crash_during_checks` and `opens_one_pull
 ## Acceptance gate
 
 R2 restart suite passes. The importer is repeatable and leaves the source file unchanged.
+
+## Progress
+
+- The database of Runtime and its migrations are built, on SQLite and PostgreSQL ([amaru-light#692](https://github.com/amaru-oss/amaru-light/pull/692), [CI run](https://github.com/amaru-oss/amaru-light/actions/runs/52155404671)). See [Architecture of amaru-runtime](../08%20Engineering/amaru-runtime/architecture.md#database).
+- There are no Executions to restart and no importer, so the gate is not passed.
