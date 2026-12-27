@@ -89,6 +89,8 @@ A command has an `idempotencyKey`. The table `commands` has the operation, the k
 - The command, its changes and its answer are one transaction. A failure or a kill leaves nothing, and the key is free again.
 - When two arrive together, the second waits and gets the answer of the first. Entries do not expire.
 - An answer is stored as it was sent. An operation that answers with something secret, such as an enrollment code, must not store it this way.
+- A request with a secret must not become a command: the digest has no key, so a copy of the database would let someone test guesses.
+- Until the command ends, every change goes through its transaction. SQLite has one writer, so another write would wait for itself.
 - The digest does not have the caller yet. Sign-in has to add it.
 
 ## Log
