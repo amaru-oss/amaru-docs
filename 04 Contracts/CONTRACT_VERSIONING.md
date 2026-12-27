@@ -74,6 +74,14 @@ Proposal, aligned with ADR-0025:
 
 Decision: the pre-release `0.x` package version does not weaken the accepted wire compatibility rule. The `/v1` and `amaru.*.v1` contract families remain additive-only under ADR-0025. If a breaking change is required, introduce a new wire major and document the migration even before the package reaches `1.0.0`.
 
+### Release candidates
+
+A tag `contracts-v<version>` in `amaru` releases the package as an archive with its SHA-256 digest. Runtime pins the digest ([ADR-0137](../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). The first is [contracts-v1.0.0-rc.1](https://github.com/amaru-oss/amaru/releases/tag/contracts-v1.0.0-rc.1).
+
+A candidate never changes: a correction is the next candidate. The changelog names each incompatible change, and there can be some until 1.0.0. `amaru.worker.v1` stays compatible. How to release is in the [package README](https://github.com/amaru-oss/amaru/blob/main/packages/contracts/README.md#releases).
+
+The rules for released fixtures in section 1 start with 1.0.0, not with a candidate.
+
 ## 5. TypeScript generation
 Proposed toolchain, pinned at M2 (WP-M2-02): `openapi-typescript` generates types from the OpenAPI schema and `openapi-fetch` is the typed client.
 
@@ -95,7 +103,7 @@ Evidence levels per [validation](../08%20Engineering/amaru/validation.md#evidenc
 | Canonical package and fixtures exist | **Present** | `packages/contracts/README.md`, `schemas/`, `openapi/`, `proto/`, `fixtures/`, Go and TypeScript fixture consumers. |
 | Protobuf lint/breaking configuration exists | **Present** | `packages/contracts/buf.yaml` and `baseline/worker-v1.binpb`; `make contracts-proto` is documented. Execution was not repeated in this architecture review. |
 | Generated TypeScript SDK pipeline | **Not complete** | Contract package fixture validation exists; generated SDK and staleness gate remain tracked separately. |
-| Stable release and released-fixture replay | **Not complete** | Package remains `0.x`; no stable Contracts release is claimed. |
+| Stable release and released-fixture replay | **Not complete** | There is a release candidate; no stable Contracts release is claimed. |
 | Docs build and links | **Not run in this review** | `make docs-check` and `make check` were not executed for this documentation change. |
 
 ## Open decisions
