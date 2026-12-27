@@ -63,8 +63,9 @@ before writing a new component.
 | More about a link on hover or focus, with formatting, links or scrolling | `HoverCard` (reachable without it too) |
 | Search across pages, tickets and actions | The command palette; do not build a second one |
 
-`Popover` exists but is unused. Prefer a Dialog or DropdownMenu unless the
-content is a small non-modal form.
+Use a `Popover` for a small non-modal form, or for a panel of filters, links and
+buttons opened from a trigger, as the notification center. On small screens show
+such a panel in a `Sheet`. Prefer a Dialog or DropdownMenu for anything else.
 
 ## Layout and composition
 
