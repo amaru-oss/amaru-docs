@@ -591,6 +591,12 @@ project's pull request targets the base branch and says so. The integration
 branch is always rebuilt from scratch and force-pushed, never merged into,
 since parents are rebased and squash-merged.
 
+For a ticket on one parent, the event `PARENT_TIP` names the parent's commit its
+branch was last put on. When the parent's branch is rewritten, Git cannot tell
+the parent's old commits on the ticket's branch from the ticket's own: the
+`--onto` rebase and the check of the files the agent listed then start from that
+commit.
+
 Each review poll fetches every parent's branch (one `git fetch` each, no
 forge call). When a parent's tip is no longer in the ticket's branch, or a
 parent's ticket is DONE, the ticket goes back to `PUBLISHING`. Its own job
