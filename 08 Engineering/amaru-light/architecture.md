@@ -532,7 +532,8 @@ A dependency can also be a pull request. When a ticket opened or adopted it, it
 stands for that ticket (`parent_ticket`). Otherwise the new ticket is
 `WAITING` until the pull request is merged or closed, and says so. The same
 holds for a babysat pull request whose branch is not on the repository the
-project pushes to, and for one that a takeover replaces.
+project pushes to, for a backport and any other pull request that does not target
+the project's base branch, and for one that a takeover replaces.
 
 A ticket whose issue depends on others that are tickets with a pull request
 is stacked on them (`src/lifecycle/stack.rs`). On one parent, its branch
