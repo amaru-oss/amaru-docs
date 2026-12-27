@@ -739,10 +739,14 @@ The slots are served by step, not by arrival (`src/scheduler/slots.rs`).
 When one frees, it goes to the waiting job whose ticket is nearest done:
 `PUBLISHING`, then `ADDRESSING_REVIEW`, `SELF_REVIEW`, `CHECKING`,
 `IMPLEMENTING`, `ANALYZING` and `PLANNING`, `PREPARING` and `QUEUED` last. A
-ticket that
-others are stacked on ranks one step higher, and a waiting job gains one
-step for every 20 minutes it waits, so that new tickets are not starved;
-ties go by arrival. `dispatch` asks for the slots of the tickets it starts
+ticket that others are stacked on ranks one step higher. A waiting job gains
+one step for every 20 minutes it waits, up to the rank of `CHECKING`: an old
+ticket goes before younger ones, but never before work at its checks or
+further. Among tickets that waited that long, the one nearer done goes first,
+and then the one that came first. Checks that run again because the branch
+changed (`Ticket::recheck`) rank as `PUBLISHING`. A self review with nothing to
+do leaves the ticket in the state it is in, and so on its slot, and waits for
+no usage limit. `dispatch` asks for the slots of the tickets it starts
 in one batch, so that tickets started together (after a restart, say) are
 served by step too, even when slots are free; a job that asks inside a
 batch only says it waits once the batch closes and it is still waiting.
