@@ -27,7 +27,7 @@ Lets a person write directions that the agent receives in its session.
 
 ## Current behavior
 
-Stored apart from the ticket, delivered once and marked. It is the one text from a person that skips the prompt guard. It never approves a step.
+Stored apart from the ticket and marked when a turn has it in its prompt. It is given again when that turn failed before the agent did anything, or when the daemon stopped in the middle of it. It is the one text from a person that skips the prompt guard. It never approves a step.
 
 ## Rationale
 
