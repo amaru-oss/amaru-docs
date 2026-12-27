@@ -774,6 +774,27 @@ Started under the name `amaru-guard`, `amaru` runs the guard's command line
 (`amaru_guard::cli`). The container image has a link of that name instead of
 the separate binary, so it holds the ONNX Runtime once.
 
+### Who the commits are by
+
+A project's `attribution` names an author and co-authors, each a GitHub login or
+a name with an email. Without it the commits are by the account Git is
+configured with. It applies to every ticket that writes code, not to reviews of
+other people's pull requests, analyses or cron jobs.
+
+- The author goes to the agent's turn and to Amaru's own commits as
+  `GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL`, since the environment wins over Git
+  config. The committer stays the bot. A rebase keeps each commit's author.
+- Once the agent's turn is over and before the checks run, each commit made
+  since the last push gets one `Co-authored-by` line for each co-author
+  (`Workspace::add_co_authors` in `src/worktree/attribution.rs`). That writes
+  these commits again, signed if Git is set to sign, so their ids change; `address_review` tells the agent to
+  give none in a reply. Commits that were pushed before, a collaborator's among
+  them, keep their message, also when a rebase copies them. An unfinished rebase
+  waits until it is finished or aborted.
+- A login is looked up on GitHub once while the daemon runs
+  (`Forge::identity`) and becomes `<id>+<login>@users.noreply.<host>`. One that
+  does not exist blocks the ticket before the turn.
+
 ### Reviewing other people's pull requests
 
 A ticket with the goal `Review` (`src/lifecycle/pr_review.rs`) reviews a pull
