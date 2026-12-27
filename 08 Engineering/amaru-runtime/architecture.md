@@ -65,8 +65,8 @@ The table `secrets` has a name, the id of a key, the sealed value and a time. Th
 
 - **The key** is 32 random bytes in `secret.key` in the state folder, or in the file that `AMARU_RUNTIME_KEY_FILE` names. The first start makes it. A file that others can read is refused.
 - **A missing or wrong key** ends the start with an error that says what to do, and changes nothing. When the key is lost, `amaru-runtime secrets forget-all --yes` deletes the secrets.
-- **A change of the key**, `amaru-runtime secrets change-key`, needs a stopped Runtime. It writes the new key next to the old one, seals every record again in one transaction, and then removes the old key from the file. After an interruption at any point the next start finishes it.
-- **Backups.** A copy of the database alone gives no value away. A copy of the whole state folder has the key too, unless `AMARU_RUNTIME_KEY_FILE` puts it elsewhere.
+- **A change of the key**, `amaru-runtime secrets change-key`, needs a stopped Runtime. It first opens every record, and changes nothing when one is damaged. Then it writes the new key next to the old one, seals every record again in one transaction, and then removes the old key from the file. After an interruption at any point the next start finishes it.
+- **Backups.** A copy of the database alone gives no value away. A copy of the whole state folder has the key too, unless `AMARU_RUNTIME_KEY_FILE` puts it elsewhere. After a change of the key, older copies of the database still need the old key.
 
 Not built yet: the operations of `openapi/runtime.yaml` for secrets, which need the HTTP server ([amaru-light#523](https://github.com/amaru-oss/amaru-light/issues/523)), the key store of the system as a place for the key, and the delivery of a secret to a workload. Two Runtimes on one PostgreSQL database need the same key file, and both have to be stopped for a change of the key.
 
