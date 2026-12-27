@@ -291,6 +291,7 @@ Typography has no wrapper component. Text uses the role utilities directly. See
 - **Accessibility:** an `<output>` element; the text is `sr-only` below `sm` and visible above.
 
 ### NotificationBell
+
 - **File:** `web/src/features/notifications/notification-bell.tsx`.
 - **Purpose:** the notification center: a bell with the unread count (`99+` at most, no badge at zero) and its panel, a Popover, or a Sheet below `sm`.
 - **Where:** in the top bar of every page, also of full-screen ones, which have no app shell.
