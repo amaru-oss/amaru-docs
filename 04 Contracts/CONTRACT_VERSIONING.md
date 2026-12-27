@@ -76,7 +76,7 @@ Decision: the pre-release `0.x` package version does not weaken the accepted wir
 
 ### Release candidates
 
-A tag `contracts-v<version>` in `amaru` releases the package as an archive with its SHA-256 digest. Runtime pins the digest ([ADR-0137](../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). The first is [contracts-v1.0.0-rc.1](https://github.com/amaru-oss/amaru/releases/tag/contracts-v1.0.0-rc.1).
+A tag `contracts-v<version>` in `amaru` releases the package as an archive with its SHA-256 digest. Runtime pins the digest ([ADR-0137](../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). The first is [contracts-v1.0.0-rc.1](https://github.com/amaru-oss/amaru/releases/tag/contracts-v1.0.0-rc.1). Services in Rust use the crate `amaru-contracts` from the tag, since [contracts-v1.0.0-rc.2](https://github.com/amaru-oss/amaru/releases/tag/contracts-v1.0.0-rc.2); `Cargo.lock` then pins the commit.
 
 A candidate never changes: a correction is the next candidate. The changelog names each incompatible change, and there can be some until 1.0.0. `amaru.worker.v1` stays compatible. How to release is in the [package README](https://github.com/amaru-oss/amaru/blob/main/packages/contracts/README.md#releases).
 
