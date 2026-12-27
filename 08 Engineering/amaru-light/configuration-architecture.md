@@ -166,7 +166,8 @@ projects when it starts is marked `existing`.
 
 Other endpoints for settings: `GET|PUT /api/settings/policy`, answering
 `{effective, stored}`; `POST /api/projects`; and
-`GET|POST /api/runtimes`. `PUT /api/runtimes/{name}` without `env` or
+`GET|POST /api/runtimes`. `PUT /api/settings/policy` changes only the keys it
+names, and `null` gives a key its default again. `PUT /api/runtimes/{name}` without `env` or
 `setup` keeps the stored ones, so the page can change a runtime's command
 and extra arguments without ever seeing its variable values.
 
