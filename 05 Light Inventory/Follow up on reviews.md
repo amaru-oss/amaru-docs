@@ -9,7 +9,7 @@ disposition: preserve
 current_owner: Amaru Light, lifecycle/review module
 target_owner: Runtime
 evidence_commit: amaru-light@db1ac39c652dc33641d956cfd8239a6607856164
-covers: ["prompt address_review", "setting ProjectSettings.review", "setting ReviewSettings.fix_ci", "setting ReviewSettings.max_rounds", "setting ReviewSettings.reaction", "setting ReviewSettings.rerequest", "setting ReviewSettings.resolve_threads", "setting ReviewSettings.respond", "setting ReviewSettings.reviewers", "state AddressingReview", "state AwaitingReview", "table comment_cursors", "table follow_ups"]
+covers: ["prompt address_review", "setting ProjectSettings.review", "setting ReviewSettings.fix_ci", "setting ReviewSettings.max_rounds", "setting ReviewSettings.reaction", "setting ReviewSettings.rerequest", "setting ReviewSettings.resolve_threads", "setting ReviewSettings.respond", "setting ReviewSettings.reviewers", "state AddressingReview", "state AwaitingReview", "table comment_cursors"]
 issues: ["amaru-light#184", "amaru-light#185", "amaru-light#186", "amaru-light#187", "amaru-light#314", "amaru-light#353", "amaru-light#357", "amaru-light#385", "amaru-light#516", "amaru-light#603"]
 ---
 
