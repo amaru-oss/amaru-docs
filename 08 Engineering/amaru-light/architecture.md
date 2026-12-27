@@ -291,6 +291,13 @@ becomes guidance) and a new review end the pause at the next poll
 not end the wait for a usage limit. The ticket page and the list show the pause
 and the last error (`waits_after_error`).
 
+A turn is over when the agent wrote `.amaru/result.json` in it and the CLI's
+stream says so. A task that the agent left in the background can keep the CLI
+open: it gets 10 seconds to exit or to go on (`LINGER` in
+`support/src/process.rs`), and is then stopped, and the turn counts as one that
+ended well. Without the file, a CLI that stays open waits for the idle timeout,
+since the agent may be waiting for its own task.
+
 The ticket keeps its session from the first tool the agent runs in it. When the
 daemon stops in the middle of a turn, the next one resumes that session, with a
 note that a restart came in between (`prompts/interrupted.md`,
@@ -355,6 +362,12 @@ QUEUED -> WAITING (a dependency has no pull request yet, or the dependencies'
                    pull requests conflict with each other) -> QUEUED
 any state -> BLOCKED (reason posted on the issue) | CANCELLED (issue closed)
 ```
+
+A ticket ends with its own pull request at any step: `DONE` when it merged,
+`CANCELLED` when it was closed (`ended_pull` in `src/lifecycle/review.rs`). The
+scheduler reads the pull request of a working ticket at every poll and stops its
+job, and the job reads it when it starts and before it pushes. A person who
+retries or guides a ticket whose pull request was closed gets a new one.
 
 `PLANNING` is the Default workflow's first step (`SystemAction::Plan`); it does
 plan work only when a project opts into the plan phase (`plan` or the effort
@@ -559,6 +572,15 @@ before any fetch. When no parent remains, the ticket retargets onto the
 base branch (`RETARGETED`) and the integration branch is deleted once the
 pull request no longer targets it: a refused retarget stays in
 `Ticket::retarget_pending`, tried again on each poll and publish.
+
+When a stacked ticket's last parent merges, the ticket retargets onto the base.
+It keeps the old base's tip as a fork point for one `--onto` rebase, which leaves
+the parent's commits out after a squash or rebase merge; a rebuilt integration
+branch, or an adopted pull request whose base a person moved, keeps its old tip
+the same way. A fork point is only used while the base lacks it: one the base
+has, from a merge commit, is dropped (`fork_point_for`, `fork_off`), and so is a
+fork point the branch no longer contains because the daemon or the agent rebased
+it away. Reusing it would replay the base's own commits.
 
 The integration branch is deleted too when the ticket ends: merged, or with
 its pull request closed. A cancel (by an operator, or with the issue
@@ -767,6 +789,27 @@ Started under the name `amaru-guard`, `amaru` runs the guard's command line
 (`amaru_guard::cli`). The container image has a link of that name instead of
 the separate binary, so it holds the ONNX Runtime once.
 
+### Who the commits are by
+
+A project's `attribution` names an author and co-authors, each a GitHub login or
+a name with an email. Without it the commits are by the account Git is
+configured with. It applies to every ticket that writes code, not to reviews of
+other people's pull requests, analyses or cron jobs.
+
+- The author goes to the agent's turn and to Amaru's own commits as
+  `GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL`, since the environment wins over Git
+  config. The committer stays the bot. A rebase keeps each commit's author.
+- Once the agent's turn is over and before the checks run, each commit made
+  since the last push gets one `Co-authored-by` line for each co-author
+  (`Workspace::add_co_authors` in `src/worktree/attribution.rs`). That writes
+  these commits again, signed if Git is set to sign, so their ids change; `address_review` tells the agent to
+  give none in a reply. Commits that were pushed before, a collaborator's among
+  them, keep their message, also when a rebase copies them. An unfinished rebase
+  waits until it is finished or aborted.
+- A login is looked up on GitHub once while the daemon runs
+  (`Forge::identity`) and becomes `<id>+<login>@users.noreply.<host>`. One that
+  does not exist blocks the ticket before the turn.
+
 ### Reviewing other people's pull requests
 
 A ticket with the goal `Review` (`src/lifecycle/pr_review.rs`) reviews a pull
@@ -912,6 +955,51 @@ reviewer work as in any other turn. The code of the pull request is not
 screened, so it can still talk a reviewer into a wrong verdict. On a repository
 where anyone can open pull requests, use `pr_review.labels`, so that someone who
 may set labels looks first, and leave `pr_review.verdict` off.
+
+### Backporting merged pull requests
+
+A ticket with the goal `Backport` (`src/lifecycle/backport.rs`) puts the change of
+a merged pull request on another branch, in a pull request of its own against that
+branch. Its kind, `Kind::Backport(branch)`, holds the branch, so a pull request has
+one unfinished ticket for each branch it goes to. It starts in one of two ways:
+
+- **Intake** (`src/scheduler/backports.rs`), when the project sets
+  `backport.enabled`. Each poll lists the 100 closed pull requests that changed
+  last, in one conditional request that costs no rate limit while nothing changed.
+  A label with `backport.label_prefix` (`backport/`) names a branch: `backport/3.x`
+  asks for one to `3.x`. Only what merged since the setting was turned on counts,
+  a label of `intake.skip_labels` leaves a pull request alone, and each label asks
+  once: whatever became of its ticket, only a person starts another.
+- **A person**, with `amaru backport owner/name#12 3.x 4.x` or
+  `POST /api/prs/{owner}/{name}/{number}/backport` and
+  `{"target_branches": ["3.x"]}`, also in a project that does not enable it.
+  Nothing is queued unless the pull request merged and every branch exists.
+
+The ticket runs the built-in Backport workflow, or the one that the assignment gives
+to backports:
+
+- **`cherry_pick`** starts the branch from the target branch and picks the change with
+  `git cherry-pick -x` (`src/worktree/backport.rs`). What the change is depends on
+  how the pull request merged. A merge commit gives the commits of its second
+  parent, or itself with `-m 1` when some of those are merges. A squash is one
+  commit. A rebase merge is as many commits of the base branch as have the author and
+  date of the pull request's own. So neither the head branch nor the fork has to be
+  there still. A pull request of 250 commits or more blocks, since GitHub does not
+  list them all. A commit that changes nothing on the target branch is left out, and
+  when none is left the ticket is done without a pull request. A step that runs again
+  picks only what the branch does not name in an `(cherry picked from commit …)` line.
+- **Without a conflict**, the checks run and the pull request opens: no agent takes a
+  turn.
+- **With a conflict**, the pick is taken back, and an agent step gets the command to run
+  again and the files that conflict. Its context has what the pull request says
+  (screened by the prompt guard), its diff, and how the files it touches differed
+  between the two branches. A self review and the checks follow. Another failure of
+  the pick is an error, never a conflict.
+
+The review of the new pull request goes on as for any other. Amaru puts no label on the
+merged pull request, since several backports share it, but it comments there: the link
+to each new pull request, and why a ticket is blocked. An answer there reaches every
+blocked backport of that pull request.
 
 ### Broken builds of the base branch
 
@@ -1097,13 +1185,16 @@ at publish rather than failing a run into the default branch.
   started with, so later edits never change it.
 - **Intake, assignment and workflow are apart.** The intake
   (`src/scheduler/intake.rs`, `src/scheduler/reviews.rs`,
-  `src/scheduler/builds.rs`) finds the items to work on, and does not know what runs them. The project's assignment
+  `src/scheduler/backports.rs`, `src/scheduler/builds.rs`) finds the items to
+  work on, and does not know what runs them. The project's assignment
   (`Store::workflow_for`, table `project_workflows`) says which workflow runs
-  an item, by its type (`Item`: an issue, a pull request to review, or a broken
-  build) and labels. A broken build goes by the name of its CI workflow instead of a label. The workflow does the work, and does not know which filter brought
-  the item in. The assignment is an ordered list of rows. The first one whose
-  label the item has decides, whatever the order of the item's own labels, then
-  the row for any other label, then the built-in Default, Review or Fix build. The label of
+  an item, by its type (`Item`: an issue, a pull request to review, one to
+  backport, or a broken build) and labels. A broken build goes by the name of its
+  CI workflow instead of a label. The workflow does the work, and does not know
+  which filter brought the item in. The assignment is an ordered list of rows. The
+  first one whose label the item has decides, whatever the order of the item's own
+  labels, then the row for any other label, then the built-in Default, Review,
+  Backport or Fix build. The label of
   `intake.analyze_label` has a row that runs Analysis until the project saves
   another one for it. A row takes only a workflow that suits its item type
   (`Item::run_by`), and a workflow with rows takes no version that would not
@@ -1139,8 +1230,10 @@ at publish rather than failing a run into the default branch.
   agent step wrote it). A ticket whose workflow does nothing else
   (`Graph::only_analyzes`) is an analysis ticket, as one claimed for analysis
   is. In the same way, a pull request to review runs only a workflow
-  that does nothing but review (`Graph::only_reviews`), and a broken build only one that
-  retries or reports a build (`Graph::runs_on_builds`); an issue runs neither. Validation keeps the review
+  that does nothing but review (`Graph::only_reviews`), a backport only one with a
+  `cherry_pick` step (`Graph::backports`), and a broken build only one that retries
+  or reports a build (`Graph::runs_on_builds`); an issue runs none of these.
+  Validation keeps the review
   steps apart from steps that change code, and asks for a review step on every
   way to a `post_review`. Nothing closes an issue whose
   workflow ended without a pull request, so it is not claimed again while it
