@@ -931,7 +931,9 @@ reviewer.
   `unlimited`. While a round is left the ticket waits in `AWAITING_REVIEW`,
   without a worker slot, reads the pull request once a poll, and starts the
   next round when its head changes or when someone asks the bot's account for
-  another review. A comment alone does not start one. The ticket ends when the
+  another review. A comment alone does not start one. `ROUND_REQUESTED` records
+  what a round is for, so a person who declines it in the workflow is not asked
+  about the same commit or request again. The ticket ends when the
   pull request merges or closes, or after the last round.
   The setting reaches a workflow as `post_review.more`, which says whether a
   round is left. A workflow of the project that does not read it has the rounds
