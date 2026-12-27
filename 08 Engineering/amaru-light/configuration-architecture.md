@@ -167,8 +167,8 @@ projects when it starts is marked `existing`.
 Other endpoints for settings: `GET|PUT /api/settings/policy`, answering
 `{effective, stored}`; `POST /api/projects`; and
 `GET|POST /api/runtimes`. `PUT /api/settings/policy` changes only the keys it
-names, and `null` gives a key its default again. `PUT /api/runtimes/{name}` without `env` or
-`setup` keeps the stored ones. `env` changes only the variables it names, and
+names, and `null` gives a key its default again. `PUT /api/runtimes/{name}` keeps what
+it does not name; `command` and `args` only while the driver stays the same. `env` changes only the variables it names, and
 `null` removes one; `setup` replaces all steps. No answer has the value of a
 variable, only the names, so the page changes one without seeing the others.
 The commands that install the CLI and sign it in are set with
