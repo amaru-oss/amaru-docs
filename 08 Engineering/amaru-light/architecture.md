@@ -390,6 +390,32 @@ agent works, or continuing after an answer — is picked up on the next poll,
 and `handled_feedback` keeps already-answered comments from being addressed
 twice.
 
+A review that approves asks for nothing: its text and its line comments start no
+round (`src/lifecycle/approval.rs`). They are kept as **possible follow-ups** in the
+table `follow_ups`, with a `FOLLOW_UPS_KEPT` event, and a person decides about each
+on the ticket's page (`FOLLOW_UP`): open an issue for it in the project's tracker,
+have it fixed in this pull request, or dismiss it. The table is apart from the
+ticket row, since a person decides while the ticket's job may save the ticket.
+
+- A dismissed review is treated the same, whoever dismissed it. GitHub does not say
+  what it was before, and a push may dismiss an approval. So the text of a dismissed
+  request for changes that no round handled yet becomes a follow-up too.
+- A note that a person asks to fix starts a round of its own, which does not count
+  against `review.max_rounds`. When the pull request ends without that round, a
+  person can decide about the note again.
+- A round about what a reviewer wrote also gives the agent the open follow-ups, and
+  the note whose thread a comment replies in, as context: "please fix this one" may
+  mean any of them. They go through the prompt guard like other feedback.
+- When the pull request merges, its reviews are read once more, for the notes of an
+  approval given just before.
+
+The ticket also keeps what the reviewers decided (Approved, Changes requested or
+Waiting for review), from the last approval or request for changes of each, with a
+`REVIEW_DECISION` event when it changes. The page and `amaru status` show it, and say
+when every approval is of an older commit. It is no ticket state: a request for
+changes, a comment, a failed check or a conflict after an approval starts a round as
+before. A blocked ticket's decision is kept up to date too.
+
 Once the round is answered, a review is re-requested
 (`Forge::request_review`) from each person whose review feedback the agent
 addressed — the distinct, non-bot authors of the answered reviews and line
