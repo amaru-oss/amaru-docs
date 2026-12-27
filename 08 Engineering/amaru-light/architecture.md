@@ -589,7 +589,11 @@ issue already has an open pull request from someone else, claimed by a
 person or picked up by label or milestone, blocks and names the pull
 request (`ImplementationData::awaiting_mode`). Claiming it again with a mode,
 on the ticket's page, from the claim dialog or with `amaru claim … --babysit` / `--takeover`,
-settles the choice and lets it go on. The claim dialog is the exception for the
+settles the choice and lets it go on. The choice holds for the pull request the
+ticket named (`ImplementationData::mode_for`): when that one is closed by then
+and another one addresses the issue, the ticket asks again about the other one.
+A mode given with the first claim, before the ticket asked, is for whichever
+open pull request addresses the issue. The claim dialog is the exception for the
 daemon's own work — a pull request it authored, or an issue whose open
 pull requests are all on its own repository: it hides the choice and
 babysits implicitly, since the daemon can always push to its own branch.
