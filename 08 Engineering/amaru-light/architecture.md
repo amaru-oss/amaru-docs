@@ -1702,7 +1702,7 @@ The page hears of each change through the `notifications`
 | `testing.rs` | Test doubles: an in-memory forge, a scripted agent CLI and local Git remotes |
 | `forge/` (crate `amaru-forge`) | GitHub issues and pull requests through `gh`, Jira issues through `HttpClient`, their wiki markup turned into Markdown; the issue providers. It knows nothing of the daemon, which uses it as `crate::forge` |
 | `plugin/` (crate `amaru-plugin`) | What a plugin file declares (`manifest.rs`), the interface it is written against (`wit/`), and the process that runs it (`sandbox.rs`) |
-| `support/` (crate `amaru-support`) | What the crates share: child processes (`process.rs`), HTTP through `curl` (`http.rs`: Jira, Wanaku and the test of an MCP server), the log line and locks |
+| `support/` (crate `amaru-support`) | What the crates share: child processes (`process.rs`), commands that an operator follows, such as a sign-in (`terminal.rs`), HTTP through `curl` (`http.rs`: Jira, Wanaku and the test of an MCP server), the log line and locks |
 | `agent-cli/` (crate `amaru-agent-cli`) | The facts about each agent CLI. Plain data, for the daemon and Runtime |
 | `workflow/` (crate `amaru-workflow`) | Workflow graphs: their shape (`model.rs`), what makes one valid (`validate.rs`), which step comes next (`plan.rs`) and the built-in ones. No I/O. The daemon uses it, and Runtime will |
 | `guard/` (crate `amaru-guard`) | The prompt guard: model download and ONNX inference |
