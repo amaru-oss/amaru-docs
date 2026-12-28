@@ -80,6 +80,7 @@ lifecycle, one ticket at a time.
 | Scheduler | Intake, the ticket queue, worker slots, polling pull requests, retention | `src/scheduler.rs`, `src/scheduler/` |
 | Lifecycle | One ticket's steps, its session and review rounds | `src/lifecycle/` |
 | Workflows | Versioned step graphs per project, and the runs that follow them | `workflow/` (crate `amaru-workflow`), `src/workflow/records.rs`, `src/lifecycle/graph.rs`, `src/db/workflows.rs` |
+| Plugins | WebAssembly files that run as workflow steps, with the servers and secrets a person approved | `plugin/` (crate `amaru-plugin`), `src/plugins.rs`, `src/plugins/` |
 | Ticket source | List, claim, comment on and label issues; dependencies | GitHub through `gh`, Jira through its REST API and `curl` (`forge/src/`) |
 | Issue provider | What a project's tracker answers without a call: the kind of its tickets, how its issues are named and linked, where they live, which account it needs, and which ticket source serves it | The project's own issues, another repository's, and Jira (`forge/src/provider.rs`) |
 | Forge | Push branches, open pull requests, read reviews and checks (through ETag-conditional GETs), reply and resolve review threads, re-request reviews | GitHub (`forge/src/github.rs`), whose API is reached through the `GitHubApi` trait; `GhCli` implements it with `gh` (`forge/src/github/api.rs`) |
@@ -1209,7 +1210,8 @@ A workflow is a graph of steps (`workflow/src/model.rs`): agent steps,
 human steps (an approval or a form), system steps that wrap the built-in
 pipeline's work (plan, run checks, self review, publish, await and address
 the review, analyze the issue, post an analysis, review a pull request, post its
-review), conditions, parallel splits and joins, and ends.
+review), plugin steps (see "Plugin steps" below), conditions, parallel splits
+and joins, and ends.
 Connections follow an outcome: `completed`, `failed`, `blocked`,
 `needs_input` or `handover`. A condition's connections carry a condition
 over earlier steps' outputs: either a declarative predicate
@@ -1436,6 +1438,51 @@ at publish rather than failing a run into the default branch.
 The web page draws a workflow with React Flow: a designer under the
 project's Workflows tab, and a live monitor for each run.
 
+### Plugin steps
+
+A `plugin` step runs a WebAssembly file that a person installed. The file is
+self-describing: its manifest (settings, outputs, addresses, secrets) is a
+custom section of it, `amaru:manifest`, so one digest covers all of it. It is a
+component of the interface in `plugin/wit/plugin.wit`, which a TypeScript or
+JavaScript file becomes with `componentize-qjs`
+(`examples/plugins/slack-message/` in the repository is one).
+
+- **What is installed** is in `src/plugins.rs` and `src/db/plugins.rs` (tables
+  `plugins`, `plugin_versions`), and changes through `/api/plugins`. A version
+  never changes. It runs after a person approved the address of each server and
+  the Amaru secret of each value that it asks for. A new version that asks for
+  the same keeps that approval.
+- **What runs** is named by the step: plugin, version and digest, with a copy of
+  the version's outputs. When that file is missing, turned off, not approved or
+  another one, the step ends as `blocked` with the reason. It never runs another
+  version. A published workflow or an active run keeps a version from being
+  removed.
+- **Where it runs** (`src/plugins/host.rs`, `plugin/src/sandbox.rs`): a process
+  of its own for each step, `amaru plugin-host`, which gets nothing of the
+  daemon's environment. The plugin has no files, no network, no environment and
+  no clock but `now`; it may use 128 MB in all, and it is killed when the step's time
+  is up.
+- **What it can reach** (`src/plugins/gate.rs`): it asks the daemon to send a
+  request to a server by the name in its manifest, and the daemon puts the
+  secret in the header, takes it out of the answer, follows no redirect and
+  limits number and size. So a plugin never holds a secret.
+- **What it reports** has to fit the outputs that it declares, and passes the
+  prompt guard, as the text of an issue does, since later steps may put it in a
+  prompt. When the guard stops a completed step, the result is kept
+  (`PLUGIN_HELD`): a person who lets the text through gets that result, and the
+  plugin does not run, and send, a second time.
+- **After an interruption.** The daemon records `PLUGIN_WROTE`, with the request,
+  before the first one that can change something (any but `GET`). When the
+  same step starts again, after a restart, a cancel or new guidance, it is
+  `blocked` and asks a person, because the request may have arrived. Without such
+  a request it runs again.
+
+The step holds a worker slot while it runs, and the ticket shows as
+`IMPLEMENTING`. `PLUGIN_RAN` keeps the requests (server, method, path, status)
+and what the plugin logged. A plugin of Amaru Light is not one of the target
+products' plugins (ADR-0040, ADR-0041): those have their own package format and
+host.
+
 ## Runtime and safety
 
 - One process; polling (60 seconds by default), no webhooks.
@@ -1626,11 +1673,13 @@ The page hears of each change through the `notifications`
 | `guard.rs` | Running the prompt guard on untrusted text |
 | `agents.rs`, `db/agents.rs`, `lifecycle/profile.rs` | Roles, versioned resources, agent profiles and accounts; what a profile adds to a turn |
 | `mcp.rs`, `mcp/`, `db/mcp.rs`, `agent/mcp.rs`, `lifecycle/mcp.rs`, `wanaku.rs`, `wanaku/manage.rs` | MCP servers: the spec and secret references, the catalog, the test, the store, each CLI's configuration, the servers of a turn, the Wanaku forwards and gateway, and what the MCP page manages of Wanaku |
+| `plugins.rs`, `plugins/`, `db/plugins.rs`, `web/plugins.rs`, `lifecycle/graph/plugin.rs` | Installed plugins and what a person approved, the requests sent for one, its process, their storage and API, and the step that runs one |
 | `web/` | The web page and its JSON API: the setup (`/api/setup`), projects, runtimes, policy, secrets, accounts, roles, resources, profiles, MCP servers and their catalog, workflows, runs and requests under `/api/...`, the disk page; the first-start token (`web/token.rs`) |
 | `login.rs`, `setup.rs`, `install.rs` | Signing agent CLIs in, running their setup steps, installing them |
 | `init.rs` | Process 1 in a container: reaping orphaned processes |
 | `testing.rs` | Test doubles: an in-memory forge, a scripted agent CLI and local Git remotes |
 | `forge/` (crate `amaru-forge`) | GitHub issues and pull requests through `gh`, Jira issues through `HttpClient`, their wiki markup turned into Markdown; the issue providers. It knows nothing of the daemon, which uses it as `crate::forge` |
+| `plugin/` (crate `amaru-plugin`) | What a plugin file declares (`manifest.rs`), the interface it is written against (`wit/`), and the process that runs it (`sandbox.rs`) |
 | `support/` (crate `amaru-support`) | What the crates share: child processes (`process.rs`), HTTP through `curl` (`http.rs`: Jira, Wanaku and the test of an MCP server), the log line and locks |
 | `workflow/` (crate `amaru-workflow`) | Workflow graphs: their shape (`model.rs`), what makes one valid (`validate.rs`), which step comes next (`plan.rs`) and the built-in ones. No I/O. The daemon uses it, and Runtime will |
 | `guard/` (crate `amaru-guard`) | The prompt guard: model download and ONNX inference |
