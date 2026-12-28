@@ -109,7 +109,7 @@ Not built yet: profiles, so a graph that names one cannot be published ([amaru-l
 ## Roles and resources
 
 - **A resource** is a skill, instructions, a playbook or a knowledge base. Its kind never changes. Another content or source makes a new version, and another name does not. A version has the SHA-256 of its content and never changes. Nothing is left of a resource that is deleted, so an Execution has to keep what it used.
-- **A source** is a path inside the repository or an `https` address, as in Amaru Light. Nothing reads it yet.
+- **A source** is a path inside the repository or an `https` address, and only a knowledge base has one, as in Amaru Light. Nothing reads it yet.
 - **A role** is stored as the JSON of the contract, as the operator gave it. A change says everything: a field that it leaves out is gone. `role_resources` repeats the resources that the JSON names, so that the database can refuse to delete one of them.
 - **The eight roles to start with** come from a migration, with the names and descriptions of Amaru Light, and the ids 1 to 8. The operator can change them and cannot delete them. A test compares them with `src/agents.rs`.
 - **`abilities` and `capabilities`** are different things. The first is text for the prompt. The second is what the Host will enforce, and nothing does yet.
@@ -121,7 +121,7 @@ Not built yet: MCP servers, so a role that names one is refused. And profiles, a
 The contract is `openapi/runtime.yaml` of `amaru`. Runtime gets it from the crate `amaru-contracts`, pinned to a release tag in `runtime/Cargo.toml`.
 
 - **What is served** is the table in `api/operations.rs`. Everything else in the contract is in `api/not-built.txt`, by the issue that builds it. A test compares both with the contract, and another tries every method on every path of it. So an operation that a new contract adds fails the test until someone lists or builds it.
-- **A request body** is checked against its JSON Schema before a handler gets it as a generated type. It has to be `application/json` and at most 4 MiB: the largest texts are three of a role, with 262144 characters each. `details.problems` of the answer has the same ids as the fixtures of the contracts.
+- **A request body** is checked against its JSON Schema before a handler gets it as a generated type. It has to be `application/json` and at most 4 MiB: the largest texts are three of a role, with 262144 characters each. A NUL in any text is refused, as PostgreSQL stores none. `details.problems` of the answer has the same ids as the fixtures of the contracts.
 - **A failure** is `Error.json` with the status that the contract gives its code. What went wrong inside is only in the log, as `request_failed` with the operation and the whole chain of causes. The log has it also when the caller hung up before the end.
 - **Pages.** `nextCursor` holds the sort key of the last item, in base64url. A list looks up one item more than the page has, to know whether there is a next one.
 - **Revisions.** An `expectedRevision` that is not the stored one is a conflict, with `currentRevision` in the details.
