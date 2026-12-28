@@ -11,14 +11,14 @@ source: amaru-light@2caa418e1fef57011ba386f44f86e68fd4bc6b53:runtime
 
 The program `amaru-runtime` is the crate `runtime/` of `amaru-light` ([0137](../../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). What it will do is in [Runtime](../../01%20Products/Runtime.md). This note says what is built.
 
-Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers and accounts, and stops. It does no work and is not released.
+Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers, accounts and profiles, and stops. It does no work and is not released.
 
 ## Modules
 
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers and the accounts, the commands it did, and who may act for the operator |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers, the accounts and the profiles, the commands it did, and who may act for the operator |
 | `graph` | A workflow graph of the contract, and what it means |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
@@ -100,11 +100,11 @@ The document of the contract, `WorkflowGraph.json`, is what Runtime stores, hash
 - **The built-in workflows** have the ids 1 to 8, with zeros before it, in every Runtime. The place in the list of `graph::built_in` is the id, so a new one goes to the end. Nobody can change them. A new workflow is a copy of the first one, Default, unless `copyFrom` names another.
 - **The rows of a project** say which workflow its items get, in the order they are tried in. They have a revision of their own, apart from the settings. A row is refused when its workflow is archived, has no published version, belongs to another project, or runs on other items than those of the row, and when an earlier row is for the same items.
 - **A workflow that a row names** cannot be deleted or archived, and no version of it can be published that runs on other items.
-- **A project with workflows of its own**, or one that an account is limited to, cannot be deleted before that changes. The deletion locks the project first and then looks for them: in one statement, PostgreSQL would look with what it saw before it waited.
+- **A project with workflows of its own**, or one that an account is limited to or that a profile chooses a resource for, cannot be deleted before that changes. The deletion locks the project first and then looks for them: in one statement, PostgreSQL would look with what it saw before it waited.
 - **Changes at the same time.** A change first locks the rows of the workflows it is about, with an `UPDATE` that changes nothing, as SQLite has no `FOR UPDATE`. Several are locked in the order of their ids.
 - **Limits.** The contract limits a graph to 200 steps, 1000 edges and 4000 characters for each CEL expression. `amaru-workflow` stops an expression after a million iterations.
 
-Not built yet: profiles, so a graph that names one cannot be published ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)). And choosing a workflow for an item and running it (R2).
+Not built yet: the look at which profiles exist, so a graph that names one cannot be published ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)). And choosing a workflow for an item and running it (R2).
 
 ## Roles and resources
 
@@ -114,7 +114,7 @@ Not built yet: profiles, so a graph that names one cannot be published ([amaru-l
 - **The eight roles to start with** come from a migration, with the names and descriptions of Amaru Light, and the ids 1 to 8. The operator can change them and cannot delete them. A test compares them with `src/agents.rs`.
 - **`abilities` and `capabilities`** are different things. The first is text for the prompt. The second is what the Host will enforce, and nothing does yet.
 
-Not built yet: MCP servers, so a role that names one is refused. And profiles ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
+Not built yet: MCP servers, so a role or a profile that names one is refused.
 
 ## Agent drivers and accounts
 
@@ -125,7 +125,17 @@ Not built yet: MCP servers, so a role that names one is refused. And profiles ([
 - **An account** belongs to one driver. A driver with accounts cannot be deleted, or made another CLI.
 - **An account without projects is for any project.** So a project that an account is limited to cannot be deleted: without its last one, the account would be for all. For the same reason an account and its projects are read in one statement: between two, a deletion could take the projects away.
 
-Not built yet: installing a CLI, and signing an account in or out. That an account is refused for another project comes with the profiles, which name an account ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
+Not built yet: installing a CLI, and signing an account in or out ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
+
+## Profiles
+
+- **A profile** is a role made concrete: an agent driver, a model, how hard it thinks, an account and resources. What the operator wrote is stored as the JSON of the contract, and a change says everything.
+- **What it names has to be there**: the role, the driver, the account, the resources and the projects. The account belongs to the profile's driver. None of these is deleted while a profile names it. Columns and two tables next to the JSON hold the ids, so that the database refuses it too.
+- **Everyone locks in one order**: the profile, the role, the driver, the account, the resources, the projects. So a profile that takes a record and the deletion of the record never both succeed, and two changes never block each other for good.
+- **A resource** is added, or one of the role is turned off, for every project or only for one. The same resource for the same project twice is refused.
+- **The model** becomes an argument of the agent CLI. So it has only the characters of a model name, and does not start with `-`. The models of an endpoint follow the same rule. A driver cannot be made another CLI while a profile runs on it, as the model is one of that CLI.
+
+Not built yet: projects and workflows still take the id of any profile, and a published workflow cannot name one. Checking both comes next, and with it that an account limited to one project is refused for another ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
 
 ## HTTP API
 
