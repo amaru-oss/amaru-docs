@@ -281,7 +281,9 @@ in the daemon too. While Wanaku is on (`src/wanaku.rs`):
     name needs encoding is refused with `422`.
   - `POST /api/wanaku/forwards`, `PUT` and `DELETE
     /api/wanaku/forwards/{name}`: the forwards made by hand. One of Amaru's
-    own follows its MCP server and is refused with `409`.
+    own follows its MCP server and is refused with `409`, and so is a new
+    one that takes the id of an MCP server, also of a disabled one. A name
+    that needs encoding or has a `/` is refused with `422`.
   - `POST /api/wanaku/forwards/{name}/refreshes`: looks again at what any
     forward offers, Amaru's own included.
 - Names, descriptions and schemas of these entries come from the servers.
