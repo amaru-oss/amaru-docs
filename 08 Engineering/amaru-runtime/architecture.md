@@ -11,18 +11,18 @@ source: amaru-light@2caa418e1fef57011ba386f44f86e68fd4bc6b53:runtime
 
 The program `amaru-runtime` is the crate `runtime/` of `amaru-light` ([0137](../../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). What it will do is in [Runtime](../../01%20Products/Runtime.md). This note says what is built.
 
-Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles and resources, and stops. It does no work and is not released.
+Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers and accounts, and stops. It does no work and is not released.
 
 ## Modules
 
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles and the resources, the commands it did, and who may act for the operator |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers and the accounts, the commands it did, and who may act for the operator |
 | `graph` | A workflow graph of the contract, and what it means |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
-| `adapters` | The log and the system's signals. Forges, trackers and the container engine come here |
+| `adapters` | The log, the programs of the machine and the system's signals. Forges, trackers and the container engine come here |
 | `settings` | The settings file |
 | `compose` | The only place that builds the others and connects them |
 
@@ -100,7 +100,7 @@ The document of the contract, `WorkflowGraph.json`, is what Runtime stores, hash
 - **The built-in workflows** have the ids 1 to 8, with zeros before it, in every Runtime. The place in the list of `graph::built_in` is the id, so a new one goes to the end. Nobody can change them. A new workflow is a copy of the first one, Default, unless `copyFrom` names another.
 - **The rows of a project** say which workflow its items get, in the order they are tried in. They have a revision of their own, apart from the settings. A row is refused when its workflow is archived, has no published version, belongs to another project, or runs on other items than those of the row, and when an earlier row is for the same items.
 - **A workflow that a row names** cannot be deleted or archived, and no version of it can be published that runs on other items.
-- **A project with workflows of its own** cannot be deleted before them. The deletion locks the project first and then looks for them: in one statement, PostgreSQL would look with what it saw before it waited.
+- **A project with workflows of its own**, or one that an account is limited to, cannot be deleted before that changes. The deletion locks the project first and then looks for them: in one statement, PostgreSQL would look with what it saw before it waited.
 - **Changes at the same time.** A change first locks the rows of the workflows it is about, with an `UPDATE` that changes nothing, as SQLite has no `FOR UPDATE`. Several are locked in the order of their ids.
 - **Limits.** The contract limits a graph to 200 steps, 1000 edges and 4000 characters for each CEL expression. `amaru-workflow` stops an expression after a million iterations.
 
@@ -114,7 +114,18 @@ Not built yet: profiles, so a graph that names one cannot be published ([amaru-l
 - **The eight roles to start with** come from a migration, with the names and descriptions of Amaru Light, and the ids 1 to 8. The operator can change them and cannot delete them. A test compares them with `src/agents.rs`.
 - **`abilities` and `capabilities`** are different things. The first is text for the prompt. The second is what the Host will enforce, and nothing does yet.
 
-Not built yet: MCP servers, so a role that names one is refused. And profiles, accounts and the agent CLIs ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
+Not built yet: MCP servers, so a role that names one is refused. And profiles ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
+
+## Agent drivers and accounts
+
+- **An agent driver** is an agent CLI as the operator set it up: the command, arguments, variables and an endpoint. Amaru Light calls it a runtime. What the operator set is stored as the JSON of the contract, and a change says everything but the name, which never changes.
+- **The facts of each CLI** that decide what an operator can say are the table `CLIS` in `domain/account.rs`: its word in the contract, its usual command, and whether it takes an endpoint. A test compares them with the drivers of Amaru Light. The facts for the installation and the sign-in are not here yet.
+- **`installed`** is looked up for each answer: whether the command is a program in `PATH`, or at its path. Nothing is started for it. `signedIn` is always `unknown`.
+- **No credential in an answer.** A variable whose name ends in `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIALS` has to name a secret, and the URL of an endpoint has no user or password. A credential in the arguments, or in a variable with another name, is not recognised. Whether a named secret exists is not checked.
+- **An account** belongs to one driver. A driver with accounts cannot be deleted, or made another CLI.
+- **An account without projects is for any project.** So a project that an account is limited to cannot be deleted: without its last one, the account would be for all.
+
+Not built yet: installing a CLI, and signing an account in or out. That an account is refused for another project comes with the profiles, which name an account ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
 
 ## HTTP API
 
