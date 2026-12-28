@@ -1460,7 +1460,8 @@ JavaScript file becomes with `componentize-qjs`
 - **Where it runs** (`src/plugins/host.rs`, `plugin/src/sandbox.rs`): a process
   of its own for each step, `amaru plugin-host`, which gets nothing of the
   daemon's environment. The plugin has no files, no network, no environment and
-  no clock but `now`; it may use 128 MB in all, and it is killed when the step's time
+  no clock but `now`; it may use 128 MB in all, the process 1 GB
+  with compiling the file, and it is killed when the step's time
   is up.
 - **What it can reach** (`src/plugins/gate.rs`): it asks the daemon to send a
   request to a server by the name in its manifest, and the daemon puts the
@@ -1470,12 +1471,15 @@ JavaScript file becomes with `componentize-qjs`
   prompt guard, as the text of an issue does, since later steps may put it in a
   prompt. When the guard stops a completed step, the result is kept
   (`PLUGIN_HELD`): a person who lets the text through gets that result, and the
-  plugin does not run, and send, a second time.
+  plugin does not run, and send, a second time. Why a plugin failed or asks for a
+  person is on the ticket's page only (`said` in `PLUGIN_RAN`): the reason of the
+  step, which can become a public comment, names the plugin and the step.
 - **After an interruption.** The daemon records `PLUGIN_WROTE`, with the request,
   before the first one that can change something (any but `GET`). When the
-  same step starts again, after a restart, a cancel or new guidance, it is
+  same step starts again after a restart, it is
   `blocked` and asks a person, because the request may have arrived. Without such
-  a request it runs again.
+  a request it runs again. New guidance does not stop a plugin that sent one: it
+  waits for the next step.
 
 The step holds a worker slot while it runs, and the ticket shows as
 `IMPLEMENTING`. `PLUGIN_RAN` keeps the requests (server, method, path, status)
