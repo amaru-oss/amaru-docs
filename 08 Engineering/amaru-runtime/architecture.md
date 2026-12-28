@@ -133,7 +133,7 @@ Not built yet: installing a CLI, and signing an account in or out ([amaru-light#
 - **What it names has to be there**: the role, the driver, the account, the resources and the projects. The account belongs to the profile's driver. None of these is deleted while a profile names it. Columns and two tables next to the JSON hold the ids, so that the database refuses it too.
 - **Everyone locks in one order**: the profile, the role, the driver, the account, the resources, the projects. So a profile that takes a record and the deletion of the record never both succeed, and two changes never block each other for good.
 - **A resource** is added, or one of the role is turned off, for every project or only for one. The same resource for the same project twice is refused.
-- **The model** becomes an argument of the agent CLI. So it has only the characters of a model name, and does not start with `-`.
+- **The model** becomes an argument of the agent CLI. So it has only the characters of a model name, and does not start with `-`. The models of an endpoint follow the same rule. A driver cannot be made another CLI while a profile runs on it, as the model is one of that CLI.
 
 Not built yet: projects and workflows still take the id of any profile, and a published workflow cannot name one. Checking both comes next, and with it that an account limited to one project is refused for another ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
 
