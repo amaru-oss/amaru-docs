@@ -88,7 +88,7 @@ Each project is a row in `projects` with a revision, and the policy is the one r
 
 `api/tests/light-keys.txt` says where each setting of Amaru Light went. A test compares it with the files in `examples/` on one side and with the contract on the other, so a new setting in the examples fails it until it has a row.
 
-Not built yet: the check of what a project can reach, that its profiles exist, and that a project with unfinished work stays.
+Not built yet: the check of what a project can reach, and that a project with unfinished work stays.
 
 ## Workflows
 
@@ -97,6 +97,7 @@ The document of the contract, `WorkflowGraph.json`, is what Runtime stores, hash
 - **A workflow has at most one draft.** Saving goes over the draft, or makes the next version when the last one is published. A draft that cannot run is saved. Its issues are found when it is read and not stored, because they can change without the graph.
 - **A published version never changes.** Publishing checks the graph again, and stores the digest and what the workflow runs on. The digest is SHA-256 of the canonical graph (RFC 8785), with the positions of the steps.
 - **`revision` of a workflow** counts the changes of its versions too, so `expectedRevision` of a draft is the revision of the workflow. The answer has only the version: read the workflow again before the next change.
+- **A profile that a graph names** has to be there when the graph is published. In a draft, a missing one is an issue. If someone saves the draft while it is published, the publication is refused, because the profiles are locked before the workflow and those of the new graph are not.
 - **The built-in workflows** have the ids 1 to 8, with zeros before it, in every Runtime. The place in the list of `graph::built_in` is the id, so a new one goes to the end. Nobody can change them. A new workflow is a copy of the first one, Default, unless `copyFrom` names another.
 - **The rows of a project** say which workflow its items get, in the order they are tried in. They have a revision of their own, apart from the settings. A row is refused when its workflow is archived, has no published version, belongs to another project, or runs on other items than those of the row, and when an earlier row is for the same items.
 - **A workflow that a row names** cannot be deleted or archived, and no version of it can be published that runs on other items.
@@ -104,7 +105,7 @@ The document of the contract, `WorkflowGraph.json`, is what Runtime stores, hash
 - **Changes at the same time.** A change first locks the rows of the workflows it is about, with an `UPDATE` that changes nothing, as SQLite has no `FOR UPDATE`. Several are locked in the order of their ids.
 - **Limits.** The contract limits a graph to 200 steps, 1000 edges and 4000 characters for each CEL expression. `amaru-workflow` stops an expression after a million iterations.
 
-Not built yet: the look at which profiles exist, so a graph that names one cannot be published ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)). And choosing a workflow for an item and running it (R2).
+Not built yet: choosing a workflow for an item and running it (R2).
 
 ## Roles and resources
 
@@ -131,11 +132,15 @@ Not built yet: installing a CLI, and signing an account in or out ([amaru-light#
 
 - **A profile** is a role made concrete: an agent driver, a model, how hard it thinks, an account and resources. What the operator wrote is stored as the JSON of the contract, and a change says everything.
 - **What it names has to be there**: the role, the driver, the account, the resources and the projects. The account belongs to the profile's driver. None of these is deleted while a profile names it. Columns and two tables next to the JSON hold the ids, so that the database refuses it too.
-- **Everyone locks in one order**: the profile, the role, the driver, the account, the resources, the projects. So a profile that takes a record and the deletion of the record never both succeed, and two changes never block each other for good.
+- **Everyone locks in one order**: the profile, the role, the driver, the account, the resources, the projects, the workflow. A change that names several profiles locks all of them first, in the order of their ids. So a profile that takes a record and the deletion of the record never both succeed, and two changes never block each other for good.
 - **A resource** is added, or one of the role is turned off, for every project or only for one. The same resource for the same project twice is refused.
 - **The model** becomes an argument of the agent CLI. So it has only the characters of a model name, and does not start with `-`. The models of an endpoint follow the same rule. A driver cannot be made another CLI while a profile runs on it, as the model is one of that CLI.
 
-Not built yet: projects and workflows still take the id of any profile, and a published workflow cannot name one. Checking both comes next, and with it that an account limited to one project is refused for another ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
+- **A project names only profiles that are there**: as its default, as a reviewer, for the triage or for a level of effort. The answer says which place in the settings is wrong.
+- **The account of a profile has to be for the project that names it**, by the rule of Amaru Light. An account that is limited to projects is only for those. One without projects, and a profile without an account, are for every project but those with `projectAccountsOnly`. This is checked when the project, the profile or the projects of the account change. So a new project with `projectAccountsOnly` names its profiles in a second change, after an account is limited to it.
+- **A profile stays while a project or a published version of a workflow names it.** The tables `project_profiles` and `workflow_profiles` hold the ids. A draft holds nothing: when its profile is deleted, it has an issue.
+
+Not built yet: the check that the account of a profile in a workflow is for the project whose item runs. A shared workflow is for any project, so this is known when it runs (R2).
 
 ## HTTP API
 
