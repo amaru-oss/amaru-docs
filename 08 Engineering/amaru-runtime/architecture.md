@@ -4,7 +4,7 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@2c5bd1587590cabd6654eef51e09d3f4d93cc3d3:runtime
+source: amaru-light@36f670731a108df9fe91bb4606258ddc0dbf053e:runtime
 ---
 
 # Architecture of amaru-runtime
@@ -69,7 +69,9 @@ The table `secrets` has a name, the id of a key, the sealed value and a time. Th
 - **A change of the key**, `amaru-runtime secrets change-key`, needs a stopped Runtime. It first opens every record, and changes nothing when one is damaged. Then it writes the new key next to the old one, seals every record again in one transaction, and then removes the old key from the file. After an interruption at any point the next start finishes it.
 - **Backups.** A copy of the database alone gives no value away. A copy of the whole state folder has the key too, unless `AMARU_RUNTIME_KEY_FILE` puts it elsewhere. After a change of the key, older copies of the database still need the old key.
 
-Not built yet: the operations of `openapi/runtime.yaml` for secrets ([amaru-light#522](https://github.com/amaru-oss/amaru-light/issues/522)), the key store of the system as a place for the key, and the delivery of a secret to a workload. Two Runtimes on one PostgreSQL database need the same key file, and both have to be stopped for a change of the key.
+- **The API** lists, sets and deletes secrets. An answer has the name and the time, never the value. A test sends a value, also in requests that are refused, and then finds it in no answer, no report and no file of the state folder. Setting a secret has no `idempotencyKey`, so nothing stores a digest of the value.
+
+Not built yet: the key store of the system as a place for the key, and the delivery of a secret to a workload. Two Runtimes on one PostgreSQL database need the same key file, and both have to be stopped for a change of the key.
 
 ## HTTP API
 
