@@ -28,7 +28,7 @@ Today it starts, lets its operator sign in, keeps secrets, projects, the policy,
 
 `runtime/tests/boundary.rs` checks two borders:
 
-- It compiles `domain` without the rest of the crate, so an import of another module does not compile. It also looks for the names of I/O modules and of the crate's dependencies in it. `domain` may use two crates: `chrono`, and `amaru-workflow`, which does no I/O.
+- It compiles `domain` without the rest of the crate, so an import of another module does not compile. It also looks for the names of I/O modules and of the crate's dependencies in it. `domain` may use three crates: `chrono`, and `amaru-workflow` and `amaru-agent-cli`, which do no I/O.
 - It follows `Cargo.lock` from `amaru-runtime` and fails when it reaches `amaru-light`.
 
 That `store`, `api`, `scheduler` and `adapters` do not use each other is a rule for reviewers. No test checks it.
@@ -120,7 +120,7 @@ Not built yet: MCP servers, so a role or a profile that names one is refused.
 ## Agent drivers and accounts
 
 - **An agent driver** is an agent CLI as the operator set it up: the command, arguments, variables and an endpoint. Amaru Light calls it a runtime. What the operator set is stored as the JSON of the contract, and a change says everything but the name, which never changes.
-- **The facts of each CLI** that decide what an operator can say are the table `CLIS` in `domain/account.rs`: its word in the contract, its usual command, and whether it takes an endpoint. A test compares them with the drivers of Amaru Light. The facts for the installation and the sign-in are not here yet; before they come, all of them move to a crate that both use ([amaru-light#724](https://github.com/amaru-oss/amaru-light/issues/724)).
+- **The facts of each CLI** are in the crate `amaru-agent-cli`, for the daemon and Runtime: its word in the contract, its usual command, its package, how it signs in, and whether it takes an endpoint, for example. The code that runs a CLI is not there. A kind that is new in the contract does not compile in the tests before it has its facts.
 - **`installed`** is looked up for each answer: whether the command is a program in `PATH`, or at its path. Nothing is started for it. `signedIn` is always `unknown`.
 - **No credential in an answer.** A variable whose name ends in `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIALS` has to name a secret, and the URL of an endpoint has no user, password, query or fragment. A credential in the arguments, or in a variable with another name, is not recognised. Whether a named secret exists is not checked.
 - **An account** belongs to one driver. A driver with accounts cannot be deleted, or made another CLI.

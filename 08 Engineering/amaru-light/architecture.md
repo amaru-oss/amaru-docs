@@ -139,11 +139,12 @@ stored settings again. See
 | `bob` | `bob run --format stream-json --trust` | `--resume <session>` |
 | `opencode` | `opencode run --standalone --format json` | `--session <session>` |
 
-A driver's file in `src/agent/` holds two things: its `Driver`, which runs
-a turn, and its `Cli` (`src/agent/cli.rs`), the facts the daemon needs
-between turns: the package to install, the sign-in commands, the variable
-that moves an account's directory, where the CLI reads its instructions,
-and whether it takes a reasoning effort or an endpoint. Code outside
+A driver's file in `src/agent/` holds its `Driver`, which runs a turn, and
+how to read who is signed in, when the CLI says so. The facts about the CLI
+are its `Cli` in the crate `amaru-agent-cli` (`agent-cli/`), which Runtime
+uses too: the package to install, the sign-in commands, the variable that
+moves an account's directory, where the CLI reads its instructions, and
+whether it takes a reasoning effort or an endpoint. Code outside
 `src/agent/` asks `DriverKind::cli()` instead of matching on the driver.
 
 Each turn saves its cost, tokens and API time as one row of
@@ -1632,6 +1633,7 @@ The page hears of each change through the `notifications`
 | `testing.rs` | Test doubles: an in-memory forge, a scripted agent CLI and local Git remotes |
 | `forge/` (crate `amaru-forge`) | GitHub issues and pull requests through `gh`, Jira issues through `HttpClient`, their wiki markup turned into Markdown; the issue providers. It knows nothing of the daemon, which uses it as `crate::forge` |
 | `support/` (crate `amaru-support`) | What the crates share: child processes (`process.rs`), HTTP through `curl` (`http.rs`: Jira, Wanaku and the test of an MCP server), the log line and locks |
+| `agent-cli/` (crate `amaru-agent-cli`) | The facts about each agent CLI. Plain data, for the daemon and Runtime |
 | `workflow/` (crate `amaru-workflow`) | Workflow graphs: their shape (`model.rs`), what makes one valid (`validate.rs`), which step comes next (`plan.rs`) and the built-in ones. No I/O. The daemon uses it, and Runtime will |
 | `guard/` (crate `amaru-guard`) | The prompt guard: model download and ONNX inference |
 | `bot/` (crate `amaru-bot`) | A host command that runs coding bots in Podman or Docker containers (one container, volume and host port each) and writes new bot folders from `bot/templates/` |
