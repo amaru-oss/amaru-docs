@@ -79,7 +79,7 @@ lifecycle, one ticket at a time.
 | --- | --- | --- |
 | Scheduler | Intake, the ticket queue, worker slots, polling pull requests, retention | `src/scheduler.rs`, `src/scheduler/` |
 | Lifecycle | One ticket's steps, its session and review rounds | `src/lifecycle/` |
-| Workflows | Versioned step graphs per project, and the runs that follow them | `src/workflow/`, `src/lifecycle/graph.rs`, `src/db/workflows.rs` |
+| Workflows | Versioned step graphs per project, and the runs that follow them | `workflow/` (crate `amaru-workflow`), `src/workflow/records.rs`, `src/lifecycle/graph.rs`, `src/db/workflows.rs` |
 | Ticket source | List, claim, comment on and label issues; dependencies | GitHub through `gh`, Jira through its REST API and `curl` (`forge/src/`) |
 | Issue provider | What a project's tracker answers without a call: the kind of its tickets, how its issues are named and linked, where they live, which account it needs, and which ticket source serves it | The project's own issues, another repository's, and Jira (`forge/src/provider.rs`) |
 | Forge | Push branches, open pull requests, read reviews and checks (through ETag-conditional GETs), reply and resolve review threads, re-request reviews | GitHub (`forge/src/github.rs`), whose API is reached through the `GitHubApi` trait; `GhCli` implements it with `gh` (`forge/src/github/api.rs`) |
@@ -1081,7 +1081,7 @@ refused together with `jira` or `tickets_from`.
   The intake leaves the issue alone while the ticket that opened it still runs, and
   Amaru closes it when the build passes again, unless work on it has started.
 
-Three built-in workflows (`src/workflow/builtin/builds.rs`) start with `retry_build` and
+Three built-in workflows (`workflow/src/builtin/builds.rs`) start with `retry_build` and
 end when the build passes after all. **Fix build**, the default, fixes the build in a
 pull request and opens an issue only when it cannot. **Report build** only opens the
 issue, and **Report and fix build** opens it and fixes the build in the same ticket. The
@@ -1184,7 +1184,7 @@ runtime and driver on its own, and never infers one from the other.
 The engine owns the lifecycle, the project defines the workflow, and the
 agent owns the implementation.
 
-A workflow is a graph of steps (`src/workflow/model.rs`): agent steps,
+A workflow is a graph of steps (`workflow/src/model.rs`): agent steps,
 human steps (an approval or a form), system steps that wrap the built-in
 pipeline's work (plan, run checks, self review, publish, await and address
 the review, analyze the issue, post an analysis, review a pull request, post its
@@ -1192,7 +1192,7 @@ review), conditions, parallel splits and joins, and ends.
 Connections follow an outcome: `completed`, `failed`, `blocked`,
 `needs_input` or `handover`. A condition's connections carry a condition
 over earlier steps' outputs: either a declarative predicate
-(`src/workflow/predicate.rs`), data and never code, or a CEL expression
+(`workflow/src/predicate.rs`), data and never code, or a CEL expression
 (the edge's `cel` field), for authors who need the list, string or
 arithmetic operations predicates cannot express. A CEL expression reads a
 completed step's latest outputs as `<node>.<field>` (and the kind of its
@@ -1207,7 +1207,7 @@ names a step the graph does not have, one that reads a field no step
 reports, and one that calls a function this build does not provide (see
 below). When any edge uses CEL, a node id may not be `steps` or a CEL
 keyword (`true`, `in`, `for`, …), since those cannot be read as a bare
-`<node>` variable; `src/workflow/validate.rs` lists them. An evaluation
+`<node>` variable; `workflow/src/validate.rs` lists them. An evaluation
 error — a missing field, a type mismatch — counts as "the branch does not
 hold" and is recorded as a `cel_error` output on the condition step; it is
 not treated as logically `false`. Because that error then falls through to
@@ -1218,7 +1218,7 @@ as an approval or a publish. A single evaluation is capped at
 an expression iterates are as large as the agent that wrote the output made
 them; over budget is a `cel_error` like any other. The expression is
 compiled both at publish time (validation) and again on each evaluation
-(`eval_cel` in `src/workflow/plan.rs`); reusing a compiled program is a later
+(`eval_cel` in `workflow/src/plan.rs`); reusing a compiled program is a later
 optimisation, left out here. `Edge`
 rejects unknown fields, so a workflow saved with a `cel` edge does not load
 on a binary that predates the field: a downgrade makes that version's page
@@ -1233,12 +1233,12 @@ The `cel` crate is built with its `json` and `regex` features and without
 literals, but not `timestamp`, `duration` or their accessors. A call parses
 whether or not the build provides the function, so validation checks every
 function an expression calls against the same stdlib env the runtime
-evaluates with (`cel::Env::stdlib` in `src/workflow/validate.rs`): a
+evaluates with (`cel::Env::stdlib` in `workflow/src/validate.rs`): a
 misspelling (`sizee`) or an unavailable function (`timestamp`) is rejected
 at publish rather than failing a run into the default branch.
 
 - **Versions.** Edits make a draft; publishing checks it
-  (`src/workflow/validate.rs`) and freezes it. A run pins the version it
+  (`workflow/src/validate.rs`) and freezes it. A run pins the version it
   started with, so later edits never change it.
 - **Intake, assignment and workflow are apart.** The intake
   (`src/scheduler/intake.rs`, `src/scheduler/reviews.rs`,
@@ -1275,11 +1275,11 @@ at publish rather than failing a run into the default branch.
   come that far, when an approval before that step was not given or is asked in
   each review round, when a newer version has a step before it that did not
   run, or when a later step reads what an earlier one reported
-  (`src/workflow/entry.rs`). An unfinished ticket that an older daemon ran
+  (`workflow/src/entry.rs`). An unfinished ticket that an older daemon ran
   without a run gets one of the built-in workflow when the daemon starts
   (`give_runs`), with the steps before its state done; a finished one gets it
   when a person takes it up again. The built-in Default
-  workflow (`src/workflow/builtin.rs`) is the lifecycle above as a graph. The
+  workflow (`workflow/src/builtin.rs`) is the lifecycle above as a graph. The
   built-in Adopt workflow is the same for adopted PRs: it runs `run_checks`,
   review and publish steps, skipping `implement` and `self_review` since the
   code already exists. The built-in Analysis workflow is one `analyze` step,
@@ -1320,7 +1320,7 @@ at publish rather than failing a run into the default branch.
   predates this comparison. After such a downgrade, that workflow's page and
   runs fail to load, so go back to a copy of the database from before the
   upgrade.
-- **The engine decides.** `src/workflow/plan.rs` computes, as pure
+- **The engine decides.** `workflow/src/plan.rs` computes, as pure
   functions, which steps follow a step that ended. `src/lifecycle/graph.rs`
   runs them in the ticket's job, so steps on parallel branches run one at
   a time and a restart runs an interrupted step again. Each transition is
@@ -1611,6 +1611,7 @@ The page hears of each change through the `notifications`
 | `testing.rs` | Test doubles: an in-memory forge, a scripted agent CLI and local Git remotes |
 | `forge/` (crate `amaru-forge`) | GitHub issues and pull requests through `gh`, Jira issues through `HttpClient`, their wiki markup turned into Markdown; the issue providers. It knows nothing of the daemon, which uses it as `crate::forge` |
 | `support/` (crate `amaru-support`) | What the crates share: child processes (`process.rs`), HTTP through `curl` (`http.rs`: Jira, Wanaku and the test of an MCP server), the log line and locks |
+| `workflow/` (crate `amaru-workflow`) | Workflow graphs: their shape (`model.rs`), what makes one valid (`validate.rs`), which step comes next (`plan.rs`) and the built-in ones. No I/O. The daemon uses it, and Runtime will |
 | `guard/` (crate `amaru-guard`) | The prompt guard: model download and ONNX inference |
 | `bot/` (crate `amaru-bot`) | A host command that runs coding bots in Podman or Docker containers (one container, volume and host port each) and writes new bot folders from `bot/templates/` |
 
