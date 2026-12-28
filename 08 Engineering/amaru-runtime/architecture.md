@@ -11,14 +11,15 @@ source: amaru-light@2caa418e1fef57011ba386f44f86e68fd4bc6b53:runtime
 
 The program `amaru-runtime` is the crate `runtime/` of `amaru-light` ([0137](../../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). What it will do is in [Runtime](../../01%20Products/Runtime.md). This note says what is built.
 
-Today it starts, lets its operator sign in, keeps secrets, projects and the policy, and stops. It does no work and is not released.
+Today it starts, lets its operator sign in, keeps secrets, projects, the policy and workflows, and stops. It does no work and is not released.
 
 ## Modules
 
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects and the policy, the commands it did, and who may act for the operator |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy and the workflows, the commands it did, and who may act for the operator |
+| `graph` | A workflow graph of the contract, and what it means |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
 | `adapters` | The log and the system's signals. Forges, trackers and the container engine come here |
@@ -27,7 +28,7 @@ Today it starts, lets its operator sign in, keeps secrets, projects and the poli
 
 `runtime/tests/boundary.rs` checks two borders:
 
-- It compiles `domain` without the rest of the crate, so an import of another module does not compile. It also looks for the names of I/O modules and of the crate's dependencies in it. `chrono` is the one dependency that `domain` may use.
+- It compiles `domain` without the rest of the crate, so an import of another module does not compile. It also looks for the names of I/O modules and of the crate's dependencies in it. `domain` may use two crates: `chrono`, and `amaru-workflow`, which does no I/O.
 - It follows `Cargo.lock` from `amaru-runtime` and fails when it reaches `amaru-light`.
 
 That `store`, `api`, `scheduler` and `adapters` do not use each other is a rule for reviewers. No test checks it.
@@ -38,9 +39,10 @@ That `store`, `api`, `scheduler` and `adapters` do not use each other is a rule 
 2. Lock the state folder. A second process on it ends with an error. The system releases the lock when the process ends, also after a kill.
 3. Open the database and apply the migrations. A schema of a newer version, or a migration that was changed after it was applied, ends the start.
 4. Read the key of the secrets, and finish a change of the key that was interrupted. A missing or wrong key ends the start.
-5. Listen, 127.0.0.1:8775 by default. Amaru Light and its Wanaku use 8765 and 8080.
-6. Show a code to sign in with in the log, when nobody ever signed in.
-7. On SIGTERM or Ctrl-C, take no new connections and finish the running requests, for at most 8 seconds. `podman stop` kills after 10. Then close the database.
+5. Add the built-in workflows, or publish a new version of those that this build changed.
+6. Listen, 127.0.0.1:8775 by default. Amaru Light and its Wanaku use 8765 and 8080.
+7. Show a code to sign in with in the log, when nobody ever signed in.
+8. On SIGTERM or Ctrl-C, take no new connections and finish the running requests, for at most 8 seconds. `podman stop` kills after 10. Then close the database.
 
 ## Settings
 
@@ -87,6 +89,22 @@ Each project is a row in `projects` with a revision, and the policy is the one r
 `api/tests/light-keys.txt` says where each setting of Amaru Light went. A test compares it with the files in `examples/` on one side and with the contract on the other, so a new setting in the examples fails it until it has a row.
 
 Not built yet: the check of what a project can reach, that its profiles exist, and that a project with unfinished work stays.
+
+## Workflows
+
+The document of the contract, `WorkflowGraph.json`, is what Runtime stores, hashes and answers ([0136](../../03%20Decisions/0136-the-runtime-workflow-graph-is-the-one-workflow-definition-format.md)). The crate `amaru-workflow` decides whether a graph can run and which step comes next, for the daemon too. `graph.rs` turns one into the other: a few fields have other names, and `profileId` is the agent `profile:<id>`.
+
+- **A workflow has at most one draft.** Saving goes over the draft, or makes the next version when the last one is published. A draft that cannot run is saved. Its issues are found when it is read and not stored, because they can change without the graph.
+- **A published version never changes.** Publishing checks the graph again, and stores the digest and what the workflow runs on. The digest is SHA-256 of the canonical graph (RFC 8785), with the positions of the steps.
+- **`revision` of a workflow** counts the changes of its versions too, so `expectedRevision` of a draft is the revision of the workflow. The answer has only the version: read the workflow again before the next change.
+- **The built-in workflows** have the ids 1 to 8, with zeros before it, in every Runtime. The place in the list of `graph::built_in` is the id, so a new one goes to the end. Nobody can change them. A new workflow is a copy of the first one, Default, unless `copyFrom` names another.
+- **The rows of a project** say which workflow its items get, in the order they are tried in. They have a revision of their own, apart from the settings. A row is refused when its workflow is archived, has no published version, belongs to another project, or runs on other items than those of the row, and when an earlier row is for the same items.
+- **A workflow that a row names** cannot be deleted or archived, and no version of it can be published that runs on other items.
+- **A project with workflows of its own** cannot be deleted before them. The deletion locks the project first and then looks for them: in one statement, PostgreSQL would look with what it saw before it waited.
+- **Changes at the same time.** A change first locks the rows of the workflows it is about, with an `UPDATE` that changes nothing, as SQLite has no `FOR UPDATE`. Several are locked in the order of their ids.
+- **Limits.** The contract limits a graph to 200 steps, 1000 edges and 4000 characters for each CEL expression, and a request to 1 MiB. `amaru-workflow` stops an expression after a million iterations.
+
+Not built yet: profiles, so a graph that names one cannot be published ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)). And choosing a workflow for an item and running it (R2).
 
 ## HTTP API
 

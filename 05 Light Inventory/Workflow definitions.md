@@ -49,3 +49,9 @@ Run the validator's unit cases as shared fixtures. Convert the three built-in gr
 ## Acceptance gate
 
 Every Light graph fixture converts and validates, or is refused with a reason.
+
+## Built in Runtime
+
+- The model, the validator, the conditions, the planner and the built-in workflows are the crate `amaru-workflow`, which both programs use ([amaru-light#713](https://github.com/amaru-oss/amaru-light/pull/713)).
+- Runtime has drafts, versions, publishing and the rows of a project ([amaru-light#526](https://github.com/amaru-oss/amaru-light/issues/526)). All eight built-in graphs convert to the contract and back without a difference.
+- The gate is not passed: the importer is not built. It has to give a step that names an agent CLI and not a profile a profile, as the contract has only profiles.
