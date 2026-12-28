@@ -22,7 +22,7 @@ Runtime can start work and holds credentials, so a page in another tab, another 
 2. **A one-time code signs in.** It has 100 random bits, works once, and ends after 15 minutes. Runtime prints one at the start when nobody has signed in yet. Later, `amaru-runtime sign-in` prints one for whoever can write to the state folder, also inside a container.
 3. The state folder has only the hash of the code, in a file for its owner. Making a new code replaces the old one.
 4. **A browser gets a session:** a cookie that is host-only, `HttpOnly`, `SameSite=Strict` and `Path=/`, and `Secure` when the page came over HTTPS. It ends after 30 days and is not renewed. A request that is not a GET also needs the CSRF token of the session.
-5. **A script gets a token** with a name and, if wanted, an end. Its value is shown once.
+5. **A script gets a token** with a name and, if wanted, an end. Its value is shown once. Only a browser session makes tokens: a leaked token must not make one that outlives it.
 6. The database has only SHA-256 hashes of session credentials and token values. Both are random with 256 bits, so a slow hash adds nothing.
 7. **Every request is checked before its operation:**
    - `Host` must be `localhost`, an IP address, or a name in the setting `names`. A page that points its own name at Runtime (DNS rebinding) cannot send an IP address there.

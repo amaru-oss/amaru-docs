@@ -4,7 +4,7 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@2c5bd1587590cabd6654eef51e09d3f4d93cc3d3:runtime
+source: amaru-light@cef711e89e5c9e1f62b2f5a5b8d32ccbeb668c6a:runtime
 ---
 
 # Architecture of amaru-runtime
@@ -77,7 +77,7 @@ The contract is `openapi/runtime.yaml` of `amaru`. Runtime gets it from the crat
 
 - **What is served** is the table in `api/operations.rs`. Everything else in the contract is in `api/not-built.txt`, by the issue that builds it. A test compares both with the contract, and another tries every method on every path of it. So an operation that a new contract adds fails the test until someone lists or builds it.
 - **A request body** is checked against its JSON Schema before a handler gets it as a generated type. It has to be `application/json` and at most 1 MiB. `details.problems` of the answer has the same ids as the fixtures of the contracts.
-- **A failure** is `Error.json` with the status that the contract gives its code. What went wrong inside is only in the log, as `request_failed` with the operation.
+- **A failure** is `Error.json` with the status that the contract gives its code. What went wrong inside is only in the log, as `request_failed` with the operation and the whole chain of causes.
 - **Pages.** `nextCursor` holds the sort key of the last item, in base64url. A list looks up one item more than the page has, to know whether there is a next one.
 - **Revisions.** An `expectedRevision` that is not the stored one is a conflict, with `currentRevision` in the details.
 
@@ -87,9 +87,9 @@ The contract is `openapi/runtime.yaml` of `amaru`. Runtime gets it from the crat
 
 - **`api/gate.rs` has two layers.** `place` checks `Host` and `Origin` of every request, before the router looks at the path. `guard` is around each operation that is not `open` in the table of operations, and finds the session or token. A test compares `open` with `security: []` of the contract. A path without an operation asks for sign-in too, so a stranger gets 401 and not 404.
 - **An operation gets its caller** as `Extension<Caller>`.
-- **A request with an `Authorization` header** is a script: its cookie does not count, and it needs no CSRF token. The operations for the session refuse it.
+- **A request with a bearer token** is a script: its cookie does not count, and it needs no CSRF token. The operations for the session refuse it, and it cannot make tokens. Another kind of `Authorization` header, such as one of a proxy, does not count.
 - **The CSRF token** is a hash of the cookie, so nothing stores it. A page cannot read the cookie.
-- **The code** is in `sign-in-code` in the state folder: its hash and its end. Runtime reads the file when someone uses a code, so `amaru-runtime sign-in` works while it runs. The first sign-in in the table `requests` ends the codes in the log.
+- **The code** is in `sign-in-code` in the state folder: its hash and its end. Runtime reads the file when someone uses a code, so `amaru-runtime sign-in` works while it runs. A sign-in and its entry in the table `requests` are one transaction. The first such entry ends the codes in the log, so it has to stay when old entries are deleted.
 - **The attempts** are counted in memory, before the code is looked at. A right code starts the count again.
 - **`last_used_at` of a token** can be a minute old, so that most requests do not write.
 - **The table `requests`** has each change that a known caller asked for, also one that was refused. It does not have requests without a valid credential. Nothing deletes entries yet. The change runs in a task of its own: a caller that hangs up neither stops it nor keeps it out of the record.
