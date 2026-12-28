@@ -33,7 +33,7 @@ Everything is **Observed** unless tagged.
 | `/projects/$owner/$name/` | `routes/projects_.$owner.$name.index.tsx` | `ProjectOverview` | none |
 | `/projects/$owner/$name/tasks` | `routes/projects_.$owner.$name.tasks.tsx` | `ProjectTasksTab` | Ticket search, with `repo` fixed to `owner/name` |
 | `/projects/$owner/$name/settings` | `routes/projects_.$owner.$name.settings.tsx` | `ProjectSettingsTab` | none |
-| `/agents` | `routes/agents.tsx` | `AgentsLayout` (tabs Roles · Profiles · Runtimes · Accounts · Resources · MCP servers) | none |
+| `/agents` | `routes/agents.tsx` | `AgentsLayout` (tabs Roles · Profiles · Runtimes · Accounts · Resources) | none |
 | `/agents/` | `routes/agents.index.tsx` | `RolesPage` | none |
 | `/agents/roles/$id` | `routes/agents.roles.$id.tsx` | `RolePage` | `tab`: `instructions`, `skills`, `playbooks`, `knowledge`, `mcp`, `permissions`, `evaluation`, `profiles`; anything else shows Overview |
 | `/agents/profiles` | `routes/agents.profiles.tsx` | `ProfilesPage` | `q`: search by name, key or role |
@@ -41,8 +41,12 @@ Everything is **Observed** unless tagged.
 | `/agents/accounts` | `routes/agents.accounts.tsx` | `AccountsPage` | none |
 | `/agents/resources/` | `routes/agents.resources.index.tsx` | `ResourcesPage` | `kind`: `skill`, `instructions`, `playbook`, `knowledge`; `q`: name search |
 | `/agents/resources/$id` | `routes/agents.resources.$id.tsx` | `ResourcePage` | none |
-| `/agents/mcp/` | `routes/agents.mcp.index.tsx` | `McpServersPage` | `q`: name search |
-| `/agents/mcp/$id` | `routes/agents.mcp.$id.tsx` | `McpServerPage` | none |
+| `/mcp` | `routes/mcp.tsx` | `McpLayout` (tabs Servers · Tools · Resources · Prompts · Forwards) | none |
+| `/mcp/` | `routes/mcp.index.tsx` | `McpServersPage` | `q`: name search |
+| `/mcp/servers/$id` | `routes/mcp.servers.$id.tsx` | `McpServerPage` | none |
+| `/mcp/tools`, `/mcp/resources`, `/mcp/prompts` | `routes/mcp.tools.tsx`, `mcp.resources.tsx`, `mcp.prompts.tsx` | `EntriesPage` | `q`: search; `forward`: only from this forward; `state`: `on`, `off` |
+| `/mcp/forwards` | `routes/mcp.forwards.tsx` | `ForwardsPage` | none |
+| `/agents/mcp`, `/agents/mcp/$id` | `routes/agents.mcp.index.tsx`, `agents.mcp.$id.tsx` | none: they redirect to `/mcp` and `/mcp/servers/$id` | none |
 | `/disk` | `routes/disk.tsx` | `DiskPage` | none |
 | `/settings` | `routes/settings.tsx` | `SettingsPage` | none |
 | `/setup` | `routes/setup.tsx` | `SetupPage`, drawn over the app shell | none; the page goes there once per visit while `info.setup_needed` |
@@ -85,6 +89,7 @@ sidebar, the mobile sheet and the command palette.
 | Tickets | `ListTodo` | `/` | Issues the daemon works on | Warning pill with the blocked count (`app-shell.tsx:37-44`) |
 | Projects | `FolderGit2` | `/projects` | Repositories and their agent | none |
 | Agents | `Bot` | `/agents` | Roles, profiles, runtimes, accounts, resources | Destructive dot when a project waits for a sign-in (`:45-50`) |
+| MCP | `Plug` | `/mcp` | Servers, tools, resources, prompts, forwards | none |
 | Disk | `HardDrive` | `/disk` | Worktrees and free space | none |
 | Settings | `Settings` | `/settings` | Theme, token and daemon | none |
 
@@ -119,6 +124,20 @@ The tab bar sits under the project header, which also holds the external links
 An unknown repository shows an empty state, "{repo} is not a project of this
 daemon", with a link to the project list (`project-tabs.tsx:79`).
 
+## Secondary navigation: MCP tabs
+
+`web/src/features/mcp/mcp-layout.tsx`. Router links, like the project tabs.
+
+| Tab | Route | Badge |
+| --- | --- | --- |
+| Servers | `/mcp` | none |
+| Tools, Resources, Prompts | `/mcp/tools`, `/mcp/resources`, `/mcp/prompts` | How many Wanaku has |
+| Forwards | `/mcp/forwards` | How many Wanaku has |
+
+While Wanaku is off, only Servers is there, and the other addresses say that
+Wanaku is turned off. While it is on, the header has **Open Wanaku**, the link
+to Wanaku's own Admin UI in a new tab.
+
 ## Contextual navigation
 
 **Breadcrumbs** (`web/src/components/app/page.tsx:37-56`) appear only on child pages:
@@ -151,7 +170,7 @@ Top-level pages have none; the sidebar already says where you are.
 | Group | Items | Effect |
 | --- | --- | --- |
 | Actions | Claim an issue… | Opens the claim dialog |
-| Pages | The five `NAV` entries | Navigates |
+| Pages | The `NAV` entries | Navigates |
 | Projects | Every project | Opens `/projects/$owner/$name` |
 | Recent tickets / Tickets found | Recent tickets, or up to 8 matches from the daemon after a 200ms pause (`:36-42`) | Opens the ticket |
 | Theme | Light, Dark, System | Sets the theme |
