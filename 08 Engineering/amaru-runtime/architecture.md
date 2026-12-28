@@ -11,7 +11,7 @@ source: amaru-light@2caa418e1fef57011ba386f44f86e68fd4bc6b53:runtime
 
 The program `amaru-runtime` is the crate `runtime/` of `amaru-light` ([0137](../../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). What it will do is in [Runtime](../../01%20Products/Runtime.md). This note says what is built.
 
-Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers, accounts and profiles, installs agent CLIs, and stops. It does no work and is not released.
+Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers, accounts and profiles, installs agent CLIs, signs their accounts in, and stops. It does no work and is not released.
 
 ## Modules
 
@@ -122,7 +122,7 @@ Not built yet: MCP servers, so a role or a profile that names one is refused.
 
 - **An agent driver** is an agent CLI as the operator set it up: the command, arguments, variables and an endpoint. Amaru Light calls it a runtime. What the operator set is stored as the JSON of the contract, and a change says everything but the name, which never changes.
 - **The facts of each CLI** are in the crate `amaru-agent-cli`, for the daemon and Runtime: its word in the contract, its usual command, its package, how it signs in, and whether it takes an endpoint, for example. The code that runs a CLI is not there. A kind that is new in the contract does not compile in the tests before it has its facts.
-- **`installed`** is looked up for each answer: whether the command is a program in `PATH`, or at its path. Nothing is started for it. `signedIn` is always `unknown`.
+- **`installed`** is looked up for each answer: whether the command is a program in `PATH`, or at its path. Nothing is started for it.
 - **No credential in an answer.** A variable whose name ends in `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIALS` has to name a secret, and the URL of an endpoint has no user, password, query or fragment. A credential in the arguments, or in a variable with another name, is not recognised. Whether a named secret exists is not checked.
 - **An account** belongs to one driver. A driver with accounts cannot be deleted, or made another CLI.
 - **An account without projects is for any project.** So a project that an account is limited to cannot be deleted: without its last one, the account would be for all. For the same reason an account and its projects are read in one statement: between two, a deletion could take the projects away.
@@ -140,7 +140,18 @@ An install or uninstall of an agent CLI is an operation: a program that runs in 
 - **A stop of Runtime** ends the programs at once, before the running requests are finished, and stores them as `interrupted`. After a kill, the next start stores it, but the program of the killed Runtime can still run: nothing ends it, and another install can start beside it.
 - **Secrets.** The program gets the variables of the driver, with the values of the secrets they name. The output hides those values, also one that its limit cuts. The address of the database and the path of the key file are taken away from it.
 
-Not built yet: signing an account in or out ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
+### Signing an account in and out
+
+Both are operations too, with what is said above. They run the agent CLI of the driver, with the arguments that `amaru-agent-cli` has for it. A CLI without such a command refuses with a conflict.
+
+- **A folder for each account**, `accounts/<id>` in the state folder, for the user of Runtime only. The CLI gets it in the variable that moves its settings, such as `CODEX_HOME`, whatever the driver sets there. So the sign-in of one account is not that of another. The agent CLI keeps the credential in that folder as it always does. Runtime does not seal it, and does not read it, so a copy of the state folder has it in the clear.
+- **Input.** `awaitingInput` says that the program takes a line. A sign-in with `browser` takes lines, such as a pasted code, and one with `api_key` takes the key and closes the input. A line has no control characters, so nobody can send the keys of a terminal.
+- **What the operator types is never stored.** It goes to the program, and the output hides it, but not a line of less than 4 characters: that is a choice in a menu, and hiding each `1` would leave nothing to read. Sending input is not a command with an `idempotencyKey`, as a digest of a short code would tell the code.
+- **A sign-in that went well is checked.** The CLI's own command for that has to say that someone is signed in, within 20 seconds. If not, the sign-in failed with `not_signed_in`. A CLI without such a command would be taken at its word, but every CLI that can sign in has one today.
+- **`signedIn`** is what the last operation of the account left: `yes` after a sign-in, `no` after a sign-out, and `unknown` when there was none or it failed. Runtime does not ask the CLI for each answer, so it does not see a sign-in that ran out or that someone made outside Runtime.
+- **Deleting an account** deletes its folder. It is refused while an operation runs for it.
+
+Not built yet: a turn that uses the sign-in of an account (R2).
 
 ## Profiles
 
