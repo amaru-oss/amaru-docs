@@ -11,14 +11,14 @@ source: amaru-light@2caa418e1fef57011ba386f44f86e68fd4bc6b53:runtime
 
 The program `amaru-runtime` is the crate `runtime/` of `amaru-light` ([0137](../../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). What it will do is in [Runtime](../../01%20Products/Runtime.md). This note says what is built.
 
-Today it starts, lets its operator sign in, answers `GET /v1/health` and stops. It does no work and is not released.
+Today it starts, lets its operator sign in, keeps secrets, projects and the policy, and stops. It does no work and is not released.
 
 ## Modules
 
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the commands it did, and who may act for the operator |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects and the policy, the commands it did, and who may act for the operator |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
 | `adapters` | The log and the system's signals. Forges, trackers and the container engine come here |
@@ -44,7 +44,7 @@ That `store`, `api`, `scheduler` and `adapters` do not use each other is a rule 
 
 ## Settings
 
-`examples/amaru-runtime.yaml` has every key with its default: `state_dir`, `listen`, `names` (what a browser may reach it by, besides `localhost` and IP addresses), `database` (`sqlite` or `postgres`) and `engine` (`auto`, `podman` or `docker`, not used yet). Everything else will be a record in the store.
+`examples/amaru-runtime.yaml` has every key with its default: `state_dir`, `listen`, `names` (what a browser may reach it by, besides `localhost` and IP addresses), `database` (`sqlite` or `postgres`) and `engine` (`auto`, `podman` or `docker`, not used yet). Everything else is a record in the store.
 
 ## Database
 
@@ -73,13 +73,28 @@ The table `secrets` has a name, the id of a key, the sealed value and a time. Th
 
 Not built yet: the key store of the system as a place for the key, and the delivery of a secret to a workload. Two Runtimes on one PostgreSQL database need the same key file, and both have to be stopped for a change of the key.
 
+## Projects and the policy
+
+Each project is a row in `projects` with a revision, and the policy is the one row of `policy`. A change names the revision that its caller read, and the same statement checks it: of two changes one gets a conflict. A repository has one project, whatever the case of its name.
+
+- **Stored as given.** The settings are the JSON of the operator, and `getProject` answers with it. `getPolicy` answers with the defaults filled in, because the contract calls it `effective`.
+- **The defaults are in the contract**, as `default` in the schemas. `Schemas::complete` of `amaru-contracts` fills them in. A new release of the contract can so change what a stored project means.
+- **The digest** of settings is SHA-256 of their canonical JSON (RFC 8785) with every default filled in. It is the same on every machine, and the same whether a default was given or left out. An Execution will name it. Nothing uses it yet.
+- **Rules between fields** are the table `RULES` in `api/settings.rs`, checked with the defaults filled in: an adaptive plan needs a profile for the triage, for example. `Resolved` and these rules are the one place that knows what settings mean.
+- **An unknown input of the guard is refused.** The contract allows any word, but one that nothing screens would look like protection.
+- **A project without labels and without an assignee is allowed**, unlike in Amaru Light. It takes only what someone hands to it.
+
+`api/tests/light-keys.txt` says where each setting of Amaru Light went. A test compares it with the files in `examples/` on one side and with the contract on the other, so a new setting in the examples fails it until it has a row.
+
+Not built yet: the check of what a project can reach, that its profiles exist, and that a project with unfinished work stays.
+
 ## HTTP API
 
 The contract is `openapi/runtime.yaml` of `amaru`. Runtime gets it from the crate `amaru-contracts`, pinned to a release tag in `runtime/Cargo.toml`.
 
 - **What is served** is the table in `api/operations.rs`. Everything else in the contract is in `api/not-built.txt`, by the issue that builds it. A test compares both with the contract, and another tries every method on every path of it. So an operation that a new contract adds fails the test until someone lists or builds it.
 - **A request body** is checked against its JSON Schema before a handler gets it as a generated type. It has to be `application/json` and at most 1 MiB. `details.problems` of the answer has the same ids as the fixtures of the contracts.
-- **A failure** is `Error.json` with the status that the contract gives its code. What went wrong inside is only in the log, as `request_failed` with the operation and the whole chain of causes.
+- **A failure** is `Error.json` with the status that the contract gives its code. What went wrong inside is only in the log, as `request_failed` with the operation and the whole chain of causes. The log has it also when the caller hung up before the end.
 - **Pages.** `nextCursor` holds the sort key of the last item, in base64url. A list looks up one item more than the page has, to know whether there is a next one.
 - **Revisions.** An `expectedRevision` that is not the stored one is a conflict, with `currentRevision` in the details.
 
