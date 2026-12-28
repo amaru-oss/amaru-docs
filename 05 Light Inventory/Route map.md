@@ -141,11 +141,14 @@ A match by purpose is not proof that every field has a place. The Console work
 - `abandonArtifactTransfer`: `DELETE /artifact-transfers/{transferId}`
 - `completeArtifactTransfer`: `POST /artifact-transfers/{transferId}/complete`
 - `createHostEnrollment`: `POST /hosts/enrollments`
+- `createOperatorToken`: `POST /auth/tokens`
 - `getArtifactTransfer`: `GET /artifact-transfers/{transferId}`
 - `getExecutionWorkflow`: `GET /executions/{executionId}/workflow`
 - `getHost`: `GET /hosts/{hostId}`
 - `getProject`: `GET /projects/{projectId}`
+- `getSession`: `GET /auth/session`
 - `listHosts`: `GET /hosts`
+- `listOperatorTokens`: `GET /auth/tokens`
 - `listProjects`: `GET /projects`
 - `listWorkflowVersions`: `GET /workflows/{workflowId}/versions`
 - `openArtifactTransfer`: `POST /artifact-transfers`
@@ -154,5 +157,8 @@ A match by purpose is not proof that every field has a place. The Console work
 - `readArtifact`: `GET /artifact-reads/{grantId}`
 - `resumeHost`: `POST /hosts/{hostId}/resume`
 - `revokeHost`: `POST /hosts/{hostId}/revoke`
+- `revokeOperatorToken`: `DELETE /auth/tokens/{tokenId}`
+- `signIn`: `POST /auth/session`
+- `signOut`: `DELETE /auth/session`
 - `streamEvents`: `GET /events/stream`
 - `suspendHost`: `POST /hosts/{hostId}/suspend`
