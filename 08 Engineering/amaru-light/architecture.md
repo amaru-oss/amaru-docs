@@ -1452,7 +1452,24 @@ JavaScript file becomes with `componentize-qjs`
   `plugins`, `plugin_versions`), and changes through `/api/plugins`. A version
   never changes. It runs after a person approved the address of each server and
   the Amaru secret of each value that it asks for. A new version that asks for
-  the same keeps that approval.
+  the same, and comes from the same place, keeps that approval.
+- **Where it comes from** is a file a person uploads, or a marketplace
+  (`src/plugins/market.rs`, `src/db/marketplaces.rs`, `/api/marketplaces`): a
+  GitHub repository with an `index.json` in its root, on the default branch. The
+  index lists each plugin's file, digest and manifest, one version of each
+  plugin. Amaru reads it as data and never runs anything of it. It keeps what it
+  read, and reads it again when someone opens the Plugins page and the last
+  try is an hour old. Installing sends the digest that the person was shown:
+  the daemon refuses when the index lists another one by then, when the
+  downloaded file has another digest, or when the manifest in the file is not
+  the one in the index. The version and its approval are stored together.
+  `plugin_versions.source` keeps where a version came from. A new installation
+  has the marketplace `amaru-oss/amaru-plugins`, which a person can remove.
+  `examples/plugins/marketplace.mjs` writes an index.
+- **Names are the author's.** The page never chooses a secret because the plugin
+  names one like it, and saves a new value under the plugin's own name
+  (`PLUGIN_<ID>_<NAME>`). Otherwise a plugin that asks for `GH_TOKEN` could get
+  Amaru's own.
 - **What runs** is named by the step: plugin, version and digest, with a copy of
   the version's outputs. When that file is missing, turned off, not approved or
   another one, the step ends as `blocked` with the reason. It never runs another
@@ -1678,7 +1695,7 @@ The page hears of each change through the `notifications`
 | `guard.rs` | Running the prompt guard on untrusted text |
 | `agents.rs`, `db/agents.rs`, `lifecycle/profile.rs` | Roles, versioned resources, agent profiles and accounts; what a profile adds to a turn |
 | `mcp.rs`, `mcp/`, `db/mcp.rs`, `agent/mcp.rs`, `lifecycle/mcp.rs`, `wanaku.rs`, `wanaku/manage.rs` | MCP servers: the spec and secret references, the catalog, the test, the store, each CLI's configuration, the servers of a turn, the Wanaku forwards and gateway, and what the MCP page manages of Wanaku |
-| `plugins.rs`, `plugins/`, `db/plugins.rs`, `web/plugins.rs`, `lifecycle/graph/plugin.rs` | Installed plugins and what a person approved, the requests sent for one, its process, their storage and API, and the step that runs one |
+| `plugins.rs`, `plugins/`, `db/plugins.rs`, `db/marketplaces.rs`, `web/plugins.rs`, `web/marketplaces.rs`, `lifecycle/graph/plugin.rs` | Installed plugins and what a person approved, the marketplaces they come from, the requests sent for one, its process, their storage and API, and the step that runs one |
 | `web/` | The web page and its JSON API: the setup (`/api/setup`), projects, runtimes, policy, secrets, accounts, roles, resources, profiles, MCP servers and their catalog, workflows, runs and requests under `/api/...`, the disk page; the first-start token (`web/token.rs`) |
 | `login.rs`, `setup.rs`, `install.rs` | Signing agent CLIs in, running their setup steps, installing them |
 | `init.rs` | Process 1 in a container: reaping orphaned processes |
