@@ -104,7 +104,7 @@ The document of the contract, `WorkflowGraph.json`, is what Runtime stores, hash
 - **Changes at the same time.** A change first locks the rows of the workflows it is about, with an `UPDATE` that changes nothing, as SQLite has no `FOR UPDATE`. Several are locked in the order of their ids.
 - **Limits.** The contract limits a graph to 200 steps, 1000 edges and 4000 characters for each CEL expression. `amaru-workflow` stops an expression after a million iterations.
 
-Not built yet: profiles, so a graph that names one cannot be published ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)). And choosing a workflow for an item and running it (R2).
+Not built yet: the look at which profiles exist, so a graph that names one cannot be published ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)). And choosing a workflow for an item and running it (R2).
 
 ## Roles and resources
 
