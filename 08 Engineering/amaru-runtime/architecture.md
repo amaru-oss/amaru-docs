@@ -28,7 +28,7 @@ Today it starts, lets its operator sign in, keeps secrets, projects, the policy,
 
 `runtime/tests/boundary.rs` checks two borders:
 
-- It compiles `domain` without the rest of the crate, so an import of another module does not compile. It also looks for the names of I/O modules and of the crate's dependencies in it. `domain` may use three crates: `chrono`, and `amaru-workflow` and `amaru-agent-cli`, which do no I/O.
+- It compiles `domain` without the rest of the crate, so an import of another module does not compile. It also looks for the names of I/O modules and of the crate's dependencies in it. `domain` may use two crates: `chrono`, and `amaru-workflow`, which does no I/O.
 - It follows `Cargo.lock` from `amaru-runtime` and fails when it reaches `amaru-light`.
 
 That `store`, `api`, `scheduler` and `adapters` do not use each other is a rule for reviewers. No test checks it.
