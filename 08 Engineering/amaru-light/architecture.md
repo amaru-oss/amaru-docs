@@ -238,8 +238,11 @@ in the daemon too. While Wanaku is on (`src/wanaku.rs`):
   enabled, and removes it when it is disabled or deleted; the daemon
   reconciles them all when it starts. Amaru removes only forwards with its
   label, and refuses to replace one of the same name that it did not make.
-  A replacement whose discovery fails is put in place anyway, so that the
-  forward follows the store and says why it is unavailable.
+  A forward that did not change is only refreshed, which keeps the entries
+  a person turned off, also while its server is down. A replacement whose
+  discovery fails is put in place anyway, so that the forward follows the
+  store and says why it is unavailable; what was turned off behind the old
+  address is then forgotten, as it is when a server is disabled.
 - Every turn on Claude Code, Codex or OpenCode, with a profile or not, gets
   one MCP entry, `wanaku`, at `<wanaku.mcp_url>/<namespace>/mcp`
   (`Services::gateway_choice`), in place of the servers' own addresses: the
@@ -267,9 +270,25 @@ in the daemon too. While Wanaku is on (`src/wanaku.rs`):
   otherwise reach its servers around Wanaku's audit. Bob's own servers still load next to it (#318). With
   Wanaku off, Bob still gets no servers from Amaru: a profile's servers
   differ from turn to turn and would stay behind in that file.
+- The MCP page (`/mcp`) manages Wanaku through the daemon
+  (`src/web/wanaku.rs`, `src/wanaku/manage.rs`), only when the page asks:
+  - `GET /api/wanaku`: the tools, resources, prompts and forwards of every
+    namespace. `404` while Wanaku is off, `502` when it does not answer.
+  - `PATCH /api/wanaku/{tools|resources|prompts}/{name}`: turns one on or
+    off for every agent. Wanaku can neither create nor edit these, and a
+    deleted one comes back with the next discovery, so that is all the page
+    offers. Wanaku 0.3.1 does not decode names in its paths: an entry whose
+    name needs encoding is refused with `422`.
+  - `POST /api/wanaku/forwards`, `PUT` and `DELETE
+    /api/wanaku/forwards/{name}`: the forwards made by hand. One of Amaru's
+    own follows its MCP server and is refused with `409`.
+  - `POST /api/wanaku/forwards/{name}/refreshes`: looks again at what any
+    forward offers, Amaru's own included.
+- Names, descriptions and schemas of these entries come from the servers.
+  The page shows them as plain text, and Amaru puts them in no prompt.
 - The server pages show each forward's state (`gateway` in
-  `/api/mcp-servers`, read with one `GET /api/v1/forwards`), and the page
-  links to the Admin UI, opened in a new tab (the CSP blocks frames). The
+  `/api/mcp-servers`, read with one `GET /api/v1/forwards`), and the MCP
+  page links to the Admin UI, opened in a new tab (the CSP blocks frames). The
   link is `wanaku.ui_url` when set, else `/admin/` on port
   `wanaku.ui_port` of the host the browser reached the page by
   (`/api/info` gives both), so it works from another machine. The
@@ -1604,7 +1623,7 @@ The page hears of each change through the `notifications`
 | `access.rs`, `access/rights.rs` | A project's access check: reads the repository (and the `tickets_from` one), pushes to the fork (or the repository), acts as `bot_login`, signs in to Jira with the client the daemon claims with, and warns when the account has only read access, which leaves out labels and review requests (`access/rights.rs`). The scheduler runs it when a project has no report, every 6 hours, and after a call the account may make failed; the page runs it after a project is saved and from "Test connection" (`POST /api/projects/{owner}/{name}/access`); never per turn. `live.rs` keeps the last report until a restart, only while the project's settings and the bot account are the ones checked, and drops it when the project is saved or removed or a secret changes |
 | `guard.rs` | Running the prompt guard on untrusted text |
 | `agents.rs`, `db/agents.rs`, `lifecycle/profile.rs` | Roles, versioned resources, agent profiles and accounts; what a profile adds to a turn |
-| `mcp.rs`, `mcp/`, `db/mcp.rs`, `agent/mcp.rs`, `lifecycle/mcp.rs`, `wanaku.rs` | MCP servers: the spec and secret references, the catalog, the test, the store, each CLI's configuration, the servers of a turn, and the Wanaku forwards and gateway |
+| `mcp.rs`, `mcp/`, `db/mcp.rs`, `agent/mcp.rs`, `lifecycle/mcp.rs`, `wanaku.rs`, `wanaku/manage.rs` | MCP servers: the spec and secret references, the catalog, the test, the store, each CLI's configuration, the servers of a turn, the Wanaku forwards and gateway, and what the MCP page manages of Wanaku |
 | `web/` | The web page and its JSON API: the setup (`/api/setup`), projects, runtimes, policy, secrets, accounts, roles, resources, profiles, MCP servers and their catalog, workflows, runs and requests under `/api/...`, the disk page; the first-start token (`web/token.rs`) |
 | `login.rs`, `setup.rs`, `install.rs` | Signing agent CLIs in, running their setup steps, installing them |
 | `init.rs` | Process 1 in a container: reaping orphaned processes |

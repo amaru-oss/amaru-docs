@@ -22,10 +22,11 @@ which workflows it supports. It is built from the routes
 | **Ticket** | `/tickets/$id` | What happened on this ticket, and what can I do? | `features/tickets` |
 | **Projects** | `/projects` | Which repositories does the daemon serve, and how? | `features/projects` |
 | **Project** | `/projects/$owner/$name` (Overview, Tasks, Settings) | How is this one repository doing? | `features/projects` |
-| **Agents** | `/agents` (Roles), `/agents/profiles`, `/agents/runtimes`, `/agents/accounts`, `/agents/resources`, `/agents/mcp` | Who does the work, on what, signed in as whom, with which know-how and tools? | `features/agents` |
+| **Agents** | `/agents` (Roles), `/agents/profiles`, `/agents/runtimes`, `/agents/accounts`, `/agents/resources` | Who does the work, on what, signed in as whom, with which know-how? | `features/agents` |
 | **Role** | `/agents/roles/$id` | What is this role responsible for, and which profiles run it? | `features/agents` |
 | **Resource** | `/agents/resources/$id` | What does this skill, playbook or knowledge base say, and who uses it? | `features/agents` |
-| **MCP server** | `/agents/mcp/$id` | How does an agent reach this tool server, does it answer, and which roles use it? | `features/agents` |
+| **MCP** | `/mcp` (Servers), `/mcp/tools`, `/mcp/resources`, `/mcp/prompts`, `/mcp/forwards` | Which tool servers do the agents reach, and what does the Wanaku gateway offer them? | `features/mcp`, `features/agents` (Servers) |
+| **MCP server** | `/mcp/servers/$id` | How does an agent reach this tool server, does it answer, and which roles use it? | `features/agents` |
 | **Disk** | `/disk` | How much space do worktrees take, and what can go? | `features/disk` |
 | **Settings** | `/settings` | Theme, token, shortcuts and the daemon file | `features/settings` |
 
@@ -33,7 +34,7 @@ which workflows it supports. It is built from the routes
 
 - **Work:** Tickets, Ticket, Project Overview and Tasks. Daily use.
 - **Configuration:** Projects, Project Settings, Settings. What the daemon and project files declare is shown read only; runtimes, projects, policy and secrets that the files leave out are set on the page.
-- **Infrastructure:** Agents and Disk. The resources the daemon depends on.
+- **Infrastructure:** Agents, MCP and Disk. The resources the daemon depends on.
 
 ## Page hierarchy
 
@@ -54,10 +55,15 @@ App shell
 │   ├── Profiles                  /profiles?q=
 │   ├── Runtimes                  /runtimes
 │   ├── Accounts                  /accounts
-│   ├── Resources                 /resources?kind=
-│   │   └── Resource              /agents/resources/$id (own header, no tabs)
-│   └── MCP servers               /mcp?q=
-│       └── MCP server            /agents/mcp/$id (own header, no tabs)
+│   └── Resources                 /resources?kind=
+│       └── Resource              /agents/resources/$id (own header, no tabs)
+├── MCP                           /mcp (layout with tabs)
+│   ├── Servers                   (index) ?q=
+│   │   └── MCP server            /mcp/servers/$id (own header, no tabs)
+│   ├── Tools                     /tools
+│   ├── Resources                 /resources
+│   ├── Prompts                   /prompts
+│   └── Forwards                  /forwards
 ├── Disk                          /disk
 ├── Settings                      /settings
 ├── Claim dialog                  (from the header, palette and empty Tickets page)
@@ -186,7 +192,9 @@ runs.
 | Define who works | Create a role → link resources → create a profile (runtime, model, account) → choose it on a project | Agents: Roles, Role page |
 | Keep agents working | Install, update or uninstall a runtime, with a diagnosis on failure; add accounts and sign them in | Agents: Runtimes, Accounts |
 | Manage know-how | Create and edit resources; every content change is a version with a note | Agents: Resources, Resource page |
-| Give agents tools | Add an MCP server from the catalog (secrets, roles) or paste an install line → **Test** → link it to roles | Agents: MCP servers, MCP server page, Role page |
+| Give agents tools | Add an MCP server from the catalog (secrets, roles) or paste an install line → **Test** → link it to roles | MCP: Servers, MCP server page, Role page |
+| Take a tool from the agents | Find it → turn it off, for every agent | MCP: Tools, Resources, Prompts |
+| Add a tool server to Wanaku by hand (one that needs no key) | **Add forward** → name, address, namespace; refresh, edit or delete it later | MCP: Forwards |
 | Free disk space | Review worktrees → clean, with a preview and the option to include blocked ones | Disk page |
 | Set up the page | Enter or forget the token; choose a theme; learn shortcuts | Settings page, token gate |
 
@@ -197,7 +205,9 @@ same rules; the page only hides what would be refused.
 ## Content organization
 
 - **Lists before details.** Each area opens on a list (tickets, projects, agents,
-  worktrees). Details open on their own page (ticket, project), never in a side panel.
+  worktrees). Details open on their own page (ticket, project). What Wanaku found
+  (a tool, a resource, a prompt) opens in a side panel: it is short and read only
+  but for its switch.
 - **Counters filter.** Group counters on Tickets and project Overview act as
   filters; selecting one updates the address.
 - **Filters live in the address.** Search, group, project, agent, origin, goal,
