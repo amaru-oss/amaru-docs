@@ -11,18 +11,18 @@ source: amaru-light@2caa418e1fef57011ba386f44f86e68fd4bc6b53:runtime
 
 The program `amaru-runtime` is the crate `runtime/` of `amaru-light` ([0137](../../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). What it will do is in [Runtime](../../01%20Products/Runtime.md). This note says what is built.
 
-Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers, accounts and profiles, and stops. It does no work and is not released.
+Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers, accounts and profiles, installs agent CLIs, and stops. It does no work and is not released.
 
 ## Modules
 
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers, the accounts and the profiles, the commands it did, and who may act for the operator |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers, the accounts and the profiles, the operations, the commands it did, and who may act for the operator |
 | `graph` | A workflow graph of the contract, and what it means |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
-| `adapters` | The log, the programs of the machine and the system's signals. Forges, trackers and the container engine come here |
+| `adapters` | The log, the programs that operations run and the system's signals. Forges, trackers and the container engine come here |
 | `settings` | The settings file |
 | `compose` | The only place that builds the others and connects them |
 
@@ -40,9 +40,10 @@ That `store`, `api`, `scheduler` and `adapters` do not use each other is a rule 
 3. Open the database and apply the migrations. A schema of a newer version, or a migration that was changed after it was applied, ends the start.
 4. Read the key of the secrets, and finish a change of the key that was interrupted. A missing or wrong key ends the start.
 5. Add the built-in workflows, or publish a new version of those that this build changed.
-6. Listen, 127.0.0.1:8775 by default. Amaru Light and its Wanaku use 8765 and 8080.
-7. Show a code to sign in with in the log, when nobody ever signed in.
-8. On SIGTERM or Ctrl-C, take no new connections and finish the running requests, for at most 8 seconds. `podman stop` kills after 10. Then close the database.
+6. End the operations that the last stop cut off, as failed.
+7. Listen, 127.0.0.1:8775 by default. Amaru Light and its Wanaku use 8765 and 8080.
+8. Show a code to sign in with in the log, when nobody ever signed in.
+9. On SIGTERM or Ctrl-C, take no new connections and finish the running requests, for at most 8 seconds. `podman stop` kills after 10. Then stop the programs of operations and close the database.
 
 ## Settings
 
@@ -126,7 +127,19 @@ Not built yet: MCP servers, so a role or a profile that names one is refused.
 - **An account** belongs to one driver. A driver with accounts cannot be deleted, or made another CLI.
 - **An account without projects is for any project.** So a project that an account is limited to cannot be deleted: without its last one, the account would be for all. For the same reason an account and its projects are read in one statement: between two, a deletion could take the projects away.
 
-Not built yet: installing a CLI, and signing an account in or out ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
+### Installs
+
+An install or uninstall of an agent CLI is an operation: a program that runs in the background, and a row in `operations` that says how it went.
+
+- **The answer comes at once**, with the operation as running. `getOperation` has the last 32 KB of the output, from memory while the program runs and from the row after it.
+- **One at a time for each driver.** A unique index over the running rows decides, and a driver is not deleted while one runs. Other drivers can install at the same time.
+- **What runs** is npm with the package of the CLI, with the same command line as in Amaru Light (`npm.rs` of `amaru-support`). It installs into `~/.local`, unless a variable sets another prefix.
+- **An install that went well** has to leave the command of the driver on the `PATH`. If not, it failed with `not_on_path`. The other codes are `not_started`, `timed_out` (15 minutes), `command_failed` and `interrupted`.
+- **Cancelling** ends the program with everything it started. The answer still says running, as the end comes after it.
+- **A stop of Runtime** ends the programs and stores them as `interrupted`. After a kill, the next start stores it, but the program of the killed Runtime can still run: nothing ends it, and another install can start beside it.
+- **Secrets.** The program gets the variables of the driver, with the values of the secrets they name. The output hides those values. The address of the database and the path of the key file are taken away from it.
+
+Not built yet: signing an account in or out ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
 
 ## Profiles
 
