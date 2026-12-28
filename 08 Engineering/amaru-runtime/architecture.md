@@ -4,21 +4,21 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@a4d5ea5923fa63dd49076d463d4771c0923b6a01:runtime
+source: amaru-light@cef711e89e5c9e1f62b2f5a5b8d32ccbeb668c6a:runtime
 ---
 
 # Architecture of amaru-runtime
 
 The program `amaru-runtime` is the crate `runtime/` of `amaru-light` ([0137](../../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). What it will do is in [Runtime](../../01%20Products/Runtime.md). This note says what is built.
 
-Today it starts, answers `GET /v1/health` and stops. It does no work and is not released.
+Today it starts, lets its operator sign in, answers `GET /v1/health` and stops. It does no work and is not released.
 
 ## Modules
 
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, and the commands it did |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the commands it did, and who may act for the operator |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
 | `adapters` | The log and the system's signals. Forges, trackers and the container engine come here |
@@ -39,11 +39,12 @@ That `store`, `api`, `scheduler` and `adapters` do not use each other is a rule 
 3. Open the database and apply the migrations. A schema of a newer version, or a migration that was changed after it was applied, ends the start.
 4. Read the key of the secrets, and finish a change of the key that was interrupted. A missing or wrong key ends the start.
 5. Listen, 127.0.0.1:8775 by default. Amaru Light and its Wanaku use 8765 and 8080.
-6. On SIGTERM or Ctrl-C, take no new connections and finish the running requests, for at most 8 seconds. `podman stop` kills after 10. Then close the database.
+6. Show a code to sign in with in the log, when nobody ever signed in.
+7. On SIGTERM or Ctrl-C, take no new connections and finish the running requests, for at most 8 seconds. `podman stop` kills after 10. Then close the database.
 
 ## Settings
 
-`examples/amaru-runtime.yaml` has every key with its default: `state_dir`, `listen`, `database` (`sqlite` or `postgres`) and `engine` (`auto`, `podman` or `docker`, not used yet). Everything else will be a record in the store.
+`examples/amaru-runtime.yaml` has every key with its default: `state_dir`, `listen`, `names` (what a browser may reach it by, besides `localhost` and IP addresses), `database` (`sqlite` or `postgres`) and `engine` (`auto`, `podman` or `docker`, not used yet). Everything else will be a record in the store.
 
 ## Database
 
@@ -68,30 +69,42 @@ The table `secrets` has a name, the id of a key, the sealed value and a time. Th
 - **A change of the key**, `amaru-runtime secrets change-key`, needs a stopped Runtime. It first opens every record, and changes nothing when one is damaged. Then it writes the new key next to the old one, seals every record again in one transaction, and then removes the old key from the file. After an interruption at any point the next start finishes it.
 - **Backups.** A copy of the database alone gives no value away. A copy of the whole state folder has the key too, unless `AMARU_RUNTIME_KEY_FILE` puts it elsewhere. After a change of the key, older copies of the database still need the old key.
 
-Not built yet: the operations of `openapi/runtime.yaml` for secrets, which need sign-in ([amaru-light#524](https://github.com/amaru-oss/amaru-light/issues/524)), the key store of the system as a place for the key, and the delivery of a secret to a workload. Two Runtimes on one PostgreSQL database need the same key file, and both have to be stopped for a change of the key.
+Not built yet: the operations of `openapi/runtime.yaml` for secrets ([amaru-light#522](https://github.com/amaru-oss/amaru-light/issues/522)), the key store of the system as a place for the key, and the delivery of a secret to a workload. Two Runtimes on one PostgreSQL database need the same key file, and both have to be stopped for a change of the key.
 
 ## HTTP API
 
 The contract is `openapi/runtime.yaml` of `amaru`. Runtime gets it from the crate `amaru-contracts`, pinned to a release tag in `runtime/Cargo.toml`.
 
 - **What is served** is the table in `api/operations.rs`. Everything else in the contract is in `api/not-built.txt`, by the issue that builds it. A test compares both with the contract, and another tries every method on every path of it. So an operation that a new contract adds fails the test until someone lists or builds it.
-- **No sign-in yet.** Until [amaru-light#524](https://github.com/amaru-oss/amaru-light/issues/524) a test refuses to serve an operation that needs one. Today that leaves `GET /v1/health`.
 - **A request body** is checked against its JSON Schema before a handler gets it as a generated type. It has to be `application/json` and at most 1 MiB. `details.problems` of the answer has the same ids as the fixtures of the contracts.
-- **A failure** is `Error.json` with the status that the contract gives its code. What went wrong inside is only in the log, as `request_failed` with the operation.
+- **A failure** is `Error.json` with the status that the contract gives its code. What went wrong inside is only in the log, as `request_failed` with the operation and the whole chain of causes.
 - **Pages.** `nextCursor` holds the sort key of the last item, in base64url. A list looks up one item more than the page has, to know whether there is a next one.
 - **Revisions.** An `expectedRevision` that is not the stored one is a conflict, with `currentRevision` in the details.
+
+### Sign-in
+
+[0138](../../03%20Decisions/0138-runtime-signs-in-one-local-operator-with-a-one-time-code.md) has the design. In the code:
+
+- **`api/gate.rs` has two layers.** `place` checks `Host` and `Origin` of every request, before the router looks at the path. `guard` is around each operation that is not `open` in the table of operations, and finds the session or token. A test compares `open` with `security: []` of the contract. A path without an operation asks for sign-in too, so a stranger gets 401 and not 404.
+- **An operation gets its caller** as `Extension<Caller>`.
+- **A request with a bearer token** is a script: its cookie does not count, and it needs no CSRF token. The operations for the session refuse it, and it cannot make tokens. Another kind of `Authorization` header, such as one of a proxy, does not count.
+- **The CSRF token** is a hash of the cookie, so nothing stores it. A page cannot read the cookie.
+- **The code** is in `sign-in-code` in the state folder: its hash and its end. Runtime reads the file when someone uses a code, so `amaru-runtime sign-in` works while it runs. A sign-in and its entry in the table `requests` are one transaction. The first such entry ends the codes in the log, so it has to stay when old entries are deleted.
+- **The attempts** are counted in memory, before the code is looked at. A right code starts the count again.
+- **`last_used_at` of a token** can be a minute old, so that most requests do not write.
+- **The table `requests`** has each change that a known caller asked for, also one that was refused. It does not have requests without a valid credential. Nothing deletes entries yet. The change runs in a task of its own: a caller that hangs up neither stops it nor keeps it out of the record.
+- **No answer may be cached:** all have `Cache-Control: no-store`.
 
 ### Commands that come twice
 
 A command has an `idempotencyKey`. The table `commands` has the operation, the key, a digest and the answer ([0058](../../03%20Decisions/0058-command-idempotency-conflicts-and-retention.md)).
 
-- The digest is SHA-256 over the path and the canonical JSON of the body, so spaces and the order of fields do not count. The same key with another digest is a conflict.
+- The digest is SHA-256 over the caller, the path and the canonical JSON of the body, so spaces and the order of fields do not count. The same key with another digest is a conflict. All sessions are one caller, and each token is its own.
 - The command, its changes and its answer are one transaction. A failure or a kill leaves nothing, and the key is free again.
 - When two arrive together, the second waits and gets the answer of the first. Entries do not expire.
 - An answer is stored as it was sent. An operation that answers with something secret, such as an enrollment code, must not store it this way.
 - A request with a secret must not become a command: the digest has no key, so a copy of the database would let someone test guesses.
 - Until the command ends, every change goes through its transaction. SQLite has one writer, so another write would wait for itself.
-- The digest does not have the caller yet. Sign-in has to add it.
 
 ## Log
 
