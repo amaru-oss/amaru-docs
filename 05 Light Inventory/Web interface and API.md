@@ -50,3 +50,8 @@ Keep the web unit tests. Run the screenshot set against the new API's fixtures. 
 ## Acceptance gate
 
 Every row of the route map is served or listed as dropped, and a browser without a session reads nothing.
+
+## Progress
+
+- Runtime has its own sign-in: a one-time code, sessions, tokens, and a check of `Host` and `Origin` ([amaru-light#707](https://github.com/amaru-oss/amaru-light/pull/707), [CI run](https://github.com/amaru-oss/amaru-light/actions/runs/52218147768)). See [Architecture of amaru-runtime](../08%20Engineering/amaru-runtime/architecture.md#sign-in).
+- There is no page to sign in on yet, so the gate is not passed.

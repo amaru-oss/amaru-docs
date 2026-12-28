@@ -4,7 +4,7 @@ type: engineering
 status: active
 owner: Runtime
 products: ["runtime"]
-source: amaru-light@cef711e89e5c9e1f62b2f5a5b8d32ccbeb668c6a:runtime
+source: amaru-light@2caa418e1fef57011ba386f44f86e68fd4bc6b53:runtime
 ---
 
 # Architecture of amaru-runtime
@@ -69,7 +69,9 @@ The table `secrets` has a name, the id of a key, the sealed value and a time. Th
 - **A change of the key**, `amaru-runtime secrets change-key`, needs a stopped Runtime. It first opens every record, and changes nothing when one is damaged. Then it writes the new key next to the old one, seals every record again in one transaction, and then removes the old key from the file. After an interruption at any point the next start finishes it.
 - **Backups.** A copy of the database alone gives no value away. A copy of the whole state folder has the key too, unless `AMARU_RUNTIME_KEY_FILE` puts it elsewhere. After a change of the key, older copies of the database still need the old key.
 
-Not built yet: the operations of `openapi/runtime.yaml` for secrets ([amaru-light#522](https://github.com/amaru-oss/amaru-light/issues/522)), the key store of the system as a place for the key, and the delivery of a secret to a workload. Two Runtimes on one PostgreSQL database need the same key file, and both have to be stopped for a change of the key.
+- **The API** lists, sets and deletes secrets. An answer has the name and the time, never the value. A test sends a value, also in requests that are refused, and then finds it in no answer, no report and no file of the state folder. Setting a secret has no `idempotencyKey`, so nothing stores a digest of the value.
+
+Not built yet: the key store of the system as a place for the key, and the delivery of a secret to a workload. Two Runtimes on one PostgreSQL database need the same key file, and both have to be stopped for a change of the key.
 
 ## HTTP API
 
@@ -92,7 +94,8 @@ The contract is `openapi/runtime.yaml` of `amaru`. Runtime gets it from the crat
 - **The code** is in `sign-in-code` in the state folder: its hash and its end. Runtime reads the file when someone uses a code, so `amaru-runtime sign-in` works while it runs. A sign-in and its entry in the table `requests` are one transaction. The first such entry ends the codes in the log, so it has to stay when old entries are deleted.
 - **The attempts** are counted in memory, before the code is looked at. A right code starts the count again.
 - **`last_used_at` of a token** can be a minute old, so that most requests do not write.
-- **The table `requests`** has each change that a known caller asked for, also one that was refused. It does not have requests without a valid credential. Nothing deletes entries yet. The change runs in a task of its own: a caller that hangs up neither stops it nor keeps it out of the record.
+- **The table `requests`** has each change that a known caller asked for, also one that was refused. It does not have requests without a valid credential. Nothing deletes entries yet. The change runs in a task of its own: a caller that hangs up neither stops it nor keeps it out of the record. The stop waits for these tasks before it closes the database.
+- **Open before the first WebSocket:** `place` does not compare the scheme, as a proxy can add HTTPS. So a page at `http://name` counts as one at `https://name`. The CSRF token and the browser cover that for requests, not for a WebSocket.
 - **No answer may be cached:** all have `Cache-Control: no-store`.
 
 ### Commands that come twice

@@ -52,4 +52,5 @@ LK-16 passes, and a copy of the database alone reveals no secret.
 ## Progress
 
 - Runtime stores secrets encrypted, with the key in a file outside the database ([amaru-light#522](https://github.com/amaru-oss/amaru-light/issues/522)). See [Architecture of amaru-runtime](../08%20Engineering/amaru-runtime/architecture.md#secrets).
+- The operator can list, set and delete secrets through the API ([amaru-light#522](https://github.com/amaru-oss/amaru-light/issues/522)).
 - No workload gets a secret yet and there is no importer, so the gate is not passed.
