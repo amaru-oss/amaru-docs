@@ -100,7 +100,7 @@ The document of the contract, `WorkflowGraph.json`, is what Runtime stores, hash
 - **The built-in workflows** have the ids 1 to 8, with zeros before it, in every Runtime. The place in the list of `graph::built_in` is the id, so a new one goes to the end. Nobody can change them. A new workflow is a copy of the first one, Default, unless `copyFrom` names another.
 - **The rows of a project** say which workflow its items get, in the order they are tried in. They have a revision of their own, apart from the settings. A row is refused when its workflow is archived, has no published version, belongs to another project, or runs on other items than those of the row, and when an earlier row is for the same items.
 - **A workflow that a row names** cannot be deleted or archived, and no version of it can be published that runs on other items.
-- **A project with workflows of its own** cannot be deleted before them.
+- **A project with workflows of its own** cannot be deleted before them. The deletion locks the project first and then looks for them: in one statement, PostgreSQL would look with what it saw before it waited.
 - **Changes at the same time.** A change first locks the rows of the workflows it is about, with an `UPDATE` that changes nothing, as SQLite has no `FOR UPDATE`. Several are locked in the order of their ids.
 - **Limits.** The contract limits a graph to 200 steps, 1000 edges and 4000 characters for each CEL expression, and a request to 1 MiB. `amaru-workflow` stops an expression after a million iterations.
 
