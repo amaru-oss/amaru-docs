@@ -48,3 +48,9 @@ Import a Light database with all four kinds and compare each prompt that results
 ## Acceptance gate
 
 A role that forbids an action cannot do it, whatever the agent tries.
+
+## Built in Runtime
+
+- Runtime stores roles and resources with every field that Light has ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)). What Light calls capabilities is text, and is `abilities` in the contract.
+- The contract is narrower in two places: a description or an item of a list has at most 2000 characters, and a list at most 50 items. The importer has to refuse what is longer, with the reason.
+- The gate is not passed: nothing enforces a role yet, and the prompt is not built.
