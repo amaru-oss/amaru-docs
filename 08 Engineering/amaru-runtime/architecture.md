@@ -11,14 +11,14 @@ source: amaru-light@2caa418e1fef57011ba386f44f86e68fd4bc6b53:runtime
 
 The program `amaru-runtime` is the crate `runtime/` of `amaru-light` ([0137](../../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). What it will do is in [Runtime](../../01%20Products/Runtime.md). This note says what is built.
 
-Today it starts, lets its operator sign in, keeps secrets, projects, the policy and workflows, and stops. It does no work and is not released.
+Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles and resources, and stops. It does no work and is not released.
 
 ## Modules
 
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy and the workflows, the commands it did, and who may act for the operator |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles and the resources, the commands it did, and who may act for the operator |
 | `graph` | A workflow graph of the contract, and what it means |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
@@ -102,16 +102,26 @@ The document of the contract, `WorkflowGraph.json`, is what Runtime stores, hash
 - **A workflow that a row names** cannot be deleted or archived, and no version of it can be published that runs on other items.
 - **A project with workflows of its own** cannot be deleted before them. The deletion locks the project first and then looks for them: in one statement, PostgreSQL would look with what it saw before it waited.
 - **Changes at the same time.** A change first locks the rows of the workflows it is about, with an `UPDATE` that changes nothing, as SQLite has no `FOR UPDATE`. Several are locked in the order of their ids.
-- **Limits.** The contract limits a graph to 200 steps, 1000 edges and 4000 characters for each CEL expression, and a request to 1 MiB. `amaru-workflow` stops an expression after a million iterations.
+- **Limits.** The contract limits a graph to 200 steps, 1000 edges and 4000 characters for each CEL expression. `amaru-workflow` stops an expression after a million iterations.
 
 Not built yet: profiles, so a graph that names one cannot be published ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)). And choosing a workflow for an item and running it (R2).
+
+## Roles and resources
+
+- **A resource** is a skill, instructions, a playbook or a knowledge base. Its kind never changes. Another content or source makes a new version, and another name does not. A version has the SHA-256 of its content and never changes. Nothing is left of a resource that is deleted, so an Execution has to keep what it used.
+- **A source** is a path inside the repository or an `https` address, as in Amaru Light. Nothing reads it yet.
+- **A role** is stored as the JSON of the contract, as the operator gave it. A change says everything: a field that it leaves out is gone. `role_resources` repeats the resources that the JSON names, so that the database can refuse to delete one of them.
+- **The eight roles to start with** come from a migration, with the names and descriptions of Amaru Light, and the ids 1 to 8. The operator can change them and cannot delete them. A test compares them with `src/agents.rs`.
+- **`abilities` and `capabilities`** are different things. The first is text for the prompt. The second is what the Host will enforce, and nothing does yet.
+
+Not built yet: MCP servers, so a role that names one is refused. And profiles, accounts and the agent CLIs ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
 
 ## HTTP API
 
 The contract is `openapi/runtime.yaml` of `amaru`. Runtime gets it from the crate `amaru-contracts`, pinned to a release tag in `runtime/Cargo.toml`.
 
 - **What is served** is the table in `api/operations.rs`. Everything else in the contract is in `api/not-built.txt`, by the issue that builds it. A test compares both with the contract, and another tries every method on every path of it. So an operation that a new contract adds fails the test until someone lists or builds it.
-- **A request body** is checked against its JSON Schema before a handler gets it as a generated type. It has to be `application/json` and at most 1 MiB. `details.problems` of the answer has the same ids as the fixtures of the contracts.
+- **A request body** is checked against its JSON Schema before a handler gets it as a generated type. It has to be `application/json` and at most 4 MiB: the largest texts are three of a role, with 262144 characters each. `details.problems` of the answer has the same ids as the fixtures of the contracts.
 - **A failure** is `Error.json` with the status that the contract gives its code. What went wrong inside is only in the log, as `request_failed` with the operation and the whole chain of causes. The log has it also when the caller hung up before the end.
 - **Pages.** `nextCursor` holds the sort key of the last item, in base64url. A list looks up one item more than the page has, to know whether there is a next one.
 - **Revisions.** An `expectedRevision` that is not the stored one is a conflict, with `currentRevision` in the details.
