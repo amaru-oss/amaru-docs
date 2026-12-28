@@ -119,11 +119,11 @@ Not built yet: MCP servers, so a role that names one is refused. And profiles ([
 ## Agent drivers and accounts
 
 - **An agent driver** is an agent CLI as the operator set it up: the command, arguments, variables and an endpoint. Amaru Light calls it a runtime. What the operator set is stored as the JSON of the contract, and a change says everything but the name, which never changes.
-- **The facts of each CLI** that decide what an operator can say are the table `CLIS` in `domain/account.rs`: its word in the contract, its usual command, and whether it takes an endpoint. A test compares them with the drivers of Amaru Light. The facts for the installation and the sign-in are not here yet.
+- **The facts of each CLI** that decide what an operator can say are the table `CLIS` in `domain/account.rs`: its word in the contract, its usual command, and whether it takes an endpoint. A test compares them with the drivers of Amaru Light. The facts for the installation and the sign-in are not here yet; before they come, all of them move to a crate that both use ([amaru-light#724](https://github.com/amaru-oss/amaru-light/issues/724)).
 - **`installed`** is looked up for each answer: whether the command is a program in `PATH`, or at its path. Nothing is started for it. `signedIn` is always `unknown`.
-- **No credential in an answer.** A variable whose name ends in `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIALS` has to name a secret, and the URL of an endpoint has no user or password. A credential in the arguments, or in a variable with another name, is not recognised. Whether a named secret exists is not checked.
+- **No credential in an answer.** A variable whose name ends in `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIALS` has to name a secret, and the URL of an endpoint has no user, password, query or fragment. A credential in the arguments, or in a variable with another name, is not recognised. Whether a named secret exists is not checked.
 - **An account** belongs to one driver. A driver with accounts cannot be deleted, or made another CLI.
-- **An account without projects is for any project.** So a project that an account is limited to cannot be deleted: without its last one, the account would be for all.
+- **An account without projects is for any project.** So a project that an account is limited to cannot be deleted: without its last one, the account would be for all. For the same reason an account and its projects are read in one statement: between two, a deletion could take the projects away.
 
 Not built yet: installing a CLI, and signing an account in or out. That an account is refused for another project comes with the profiles, which name an account ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
 
