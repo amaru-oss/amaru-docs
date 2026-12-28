@@ -53,5 +53,5 @@ Every Light key is imported, renamed or reported by name. None is dropped in sil
 ## Progress
 
 - The settings file of Runtime is built: four keys, an unknown key is an error, and a relative state folder becomes absolute ([amaru-light#691](https://github.com/amaru-oss/amaru-light/pull/691), [CI run](https://github.com/amaru-oss/amaru-light/actions/runs/52151546508)). See [Architecture of amaru-runtime](../08%20Engineering/amaru-runtime/architecture.md).
-- Projects and the policy are records with a revision, and each setting in Light's `examples/` has a row that says where it went ([light-keys.txt](https://github.com/amaru-oss/amaru-light/blob/main/runtime/src/api/tests/light-keys.txt), [amaru-light#525](https://github.com/amaru-oss/amaru-light/issues/525)). None is dropped.
+- Projects and the policy are records with a revision, and each setting in Light's `examples/` has a row that says where it went ([light-keys.txt](https://github.com/amaru-oss/amaru-light/blob/main/runtime/src/api/tests/light-keys.txt), [amaru-light#525](https://github.com/amaru-oss/amaru-light/issues/525)). One is dropped: `web.enabled`, as Runtime always serves its API.
 - The importer is not built, so the gate is not passed.

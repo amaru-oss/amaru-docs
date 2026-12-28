@@ -80,7 +80,7 @@ Each project is a row in `projects` with a revision, and the policy is the one r
 - **Stored as given.** The settings are the JSON of the operator, and `getProject` answers with it. `getPolicy` answers with the defaults filled in, because the contract calls it `effective`.
 - **The defaults are in the contract**, as `default` in the schemas. `Schemas::complete` of `amaru-contracts` fills them in. A new release of the contract can so change what a stored project means.
 - **The digest** of settings is SHA-256 of their canonical JSON (RFC 8785) with every default filled in. It is the same on every machine, and the same whether a default was given or left out. An Execution will name it. Nothing uses it yet.
-- **Rules between fields** are the table `RULES` in `api/settings.rs`, checked with the defaults filled in: an adaptive plan needs a profile for the triage, for example. `Resolved` and these rules are the one place that knows what settings mean.
+- **Rules that a schema cannot say** are the table `RULES` in `api/settings.rs`, checked with the defaults filled in: an adaptive plan needs a profile for the triage, and nobody is named twice as a co-author, for example. `Resolved` and these rules are the one place that knows what settings mean.
 - **An unknown input of the guard is refused.** The contract allows any word, but one that nothing screens would look like protection.
 - **A project without labels and without an assignee is allowed**, unlike in Amaru Light. It takes only what someone hands to it.
 
