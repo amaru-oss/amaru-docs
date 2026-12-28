@@ -43,7 +43,7 @@ That `store`, `api`, `scheduler` and `adapters` do not use each other is a rule 
 6. End the operations that the last stop cut off, as failed.
 7. Listen, 127.0.0.1:8775 by default. Amaru Light and its Wanaku use 8765 and 8080.
 8. Show a code to sign in with in the log, when nobody ever signed in.
-9. On SIGTERM or Ctrl-C, take no new connections and finish the running requests, for at most 8 seconds. `podman stop` kills after 10. Then stop the programs of operations and close the database.
+9. On SIGTERM or Ctrl-C, take no new connections and finish the running requests, for at most 8 seconds. `podman stop` kills after 10. The programs of operations end at the same time. Then close the database.
 
 ## Settings
 
@@ -132,12 +132,13 @@ Not built yet: MCP servers, so a role or a profile that names one is refused.
 An install or uninstall of an agent CLI is an operation: a program that runs in the background, and a row in `operations` that says how it went.
 
 - **The answer comes at once**, with the operation as running. `getOperation` has the last 32 KB of the output, from memory while the program runs and from the row after it.
-- **One at a time for each driver.** A unique index over the running rows decides, and a driver is not deleted while one runs. Other drivers can install at the same time.
+- **One at a time for each driver.** A unique index over the running rows decides, and a driver is not deleted while one runs. Other drivers can install at the same time, also two of the same CLI, which npm then puts into one folder. Uninstalling the CLI for one takes it from both.
 - **What runs** is npm with the package of the CLI, with the same command line as in Amaru Light (`npm.rs` of `amaru-support`). It installs into `~/.local`, unless a variable sets another prefix.
 - **An install that went well** has to leave the command of the driver on the `PATH`. If not, it failed with `not_on_path`. The other codes are `not_started`, `timed_out` (15 minutes), `command_failed` and `interrupted`.
 - **Cancelling** ends the program with everything it started. The answer still says running, as the end comes after it.
-- **A stop of Runtime** ends the programs and stores them as `interrupted`. After a kill, the next start stores it, but the program of the killed Runtime can still run: nothing ends it, and another install can start beside it.
-- **Secrets.** The program gets the variables of the driver, with the values of the secrets they name. The output hides those values. The address of the database and the path of the key file are taken away from it.
+- **An end that cannot be stored** is tried again every second, until it is or Runtime stops.
+- **A stop of Runtime** ends the programs at once, before the running requests are finished, and stores them as `interrupted`. After a kill, the next start stores it, but the program of the killed Runtime can still run: nothing ends it, and another install can start beside it.
+- **Secrets.** The program gets the variables of the driver, with the values of the secrets they name. The output hides those values, also one that its limit cuts. The address of the database and the path of the key file are taken away from it.
 
 Not built yet: signing an account in or out ([amaru-light#527](https://github.com/amaru-oss/amaru-light/issues/527)).
 
