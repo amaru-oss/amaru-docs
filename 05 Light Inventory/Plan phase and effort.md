@@ -28,7 +28,7 @@ Decides how much effort a ticket is worth, may write a plan first, and picks the
 
 ## Current behavior
 
-Off by default. Levels are lite, balanced and max. A person's choice wins, except that a risky path can force max. A triage turn may judge the level. If triage fails, the default level applies.
+Off by default. Levels are lite, balanced and max. A person's choice wins, except that a risky path can force max. A triage turn may judge the level. If triage fails, the default level applies. With `effort.escalate`, a ticket whose fix rounds run out, or whose report stays refused, is redone once per level by the next level's agent, in a fresh session with a handover note.
 
 ## Rationale
 

@@ -1142,7 +1142,32 @@ and a planner turn (with the plan agent) that writes a plan to
 implement turns carry the plan in their prompt. Triage clamps to the ceiling
 and records an `EFFORT_ASSESSED { phase: "plan" }` event; a triage that
 fails falls back to `effort.default` so the work never stops. `plan: adaptive`
-and `review.self: adaptive` require a triage agent; escalation arrives in #31.
+and `review.self: adaptive` require a triage agent.
+
+### Escalation
+
+With `effort.escalate` (off by default), a ticket that struggles at its level
+is redone one level up before the second opinion, which stays as the last
+resort at `effort.max` (`Job::escalate` in `src/lifecycle/escalate.rs`). Two
+signals start it: the fix rounds run out, or the agent's report is still
+refused after the last challenge, in an implement or guidance turn or in a
+workflow agent step that names no `agent`. A ticket never escalates when it is
+terminal, when a person chose its agent or its level, or from a level it
+already left (`Effort::escalations`).
+
+The stronger agent starts a fresh session on the same branch, with its commits,
+and with new fix rounds. What was tried is in `.amaru/handover.md`, kept out of
+the branch like the plan: why the ticket escalated, the refused report or the
+last summary, the decisions made, the failing check, the directions a person
+gave earlier, and the plan. Check output goes in only once the prompt guard has
+passed it, so `fix_checks` screens it before it escalates. The first turn whose
+prompt carries the note removes it when it ends with a report; a turn that
+fails keeps it for its retry.
+
+The new level, the `EFFORT_ESCALATED` event (`from`, `to`, `signal`, `reason`)
+and the guidance of a guidance turn under way, which goes back to waiting for
+the stronger agent, are saved in one transaction: a restart right after neither
+escalates twice nor loses the guidance.
 
 ### The adaptive self review
 
