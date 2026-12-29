@@ -11,14 +11,14 @@ source: amaru-light@2caa418e1fef57011ba386f44f86e68fd4bc6b53:runtime
 
 The program `amaru-runtime` is the crate `runtime/` of `amaru-light` ([0137](../../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). What it will do is in [Runtime](../../01%20Products/Runtime.md). This note says what is built.
 
-Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers, accounts and profiles, installs agent CLIs, signs their accounts in, and stops. It does no work and is not released.
+Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers, accounts and profiles, installs agent CLIs, signs their accounts in, and stops. It has the state machine of an Execution, but nothing starts one yet, so it does no work. It is not released.
 
 ## Modules
 
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers, the accounts and the profiles, the operations, how the first setup ended, the commands it did, and who may act for the operator |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers, the accounts and the profiles, the operations, the Executions, how the first setup ended, the commands it did, and who may act for the operator |
 | `graph` | A workflow graph of the contract, and what it means |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
@@ -166,6 +166,23 @@ Not built yet: a turn that uses the sign-in of an account (R2).
 - **A profile stays while a project or a published version of a workflow names it.** The tables `project_profiles` and `workflow_profiles` hold the ids. A draft holds nothing: when its profile is deleted, it has an issue.
 
 Not built yet: the check that the account of a profile in a workflow is for the project whose item runs. A shared workflow is for any project, so this is known when it runs (R2).
+
+## Executions
+
+An Execution is one run of a published workflow version on a ticket. It and the attempts at its Steps are the only record of how far work is ([0087](../../03%20Decisions/0087-runtime-owns-durable-execution-and-restart-recovery.md)): no state of a ticket is stored.
+
+- **Two parts decide.** The planner of `amaru-workflow`, which the daemon uses too, says what follows a Step. `domain/execution.rs` says which changes of state there are, and refuses the others.
+- **A change is one transaction.** It locks the row of the Execution, takes one signal, such as "the Host has it" or "it ended so", and stores all that follows. Two Steps that end at the same moment come one after the other, so a join sees both. The `revision` goes up with each change.
+- **What it started with** is a copy in its own row: the graph, when that was published, the project's settings, and the digest of each. The workflow can be changed or deleted meanwhile. The profiles, roles and resources that the graph names are not copied yet.
+- **Its state** is calculated from the attempts and stored to find it by. It is `running` while a Host has a Step or can take one, and `waiting` when only a person can go on.
+- **Cancelling** ends what no Host has at once. A Step that runs is told to stop, and the Execution is over when it did; until then `stopping` is true. The same goes for the other branches when a graph reaches its end.
+- **A Step that nobody knows the end of**, `timed_out` or `interrupted`, waits for a person.
+- **A Step that ended in a way that no edge takes** makes the Execution wait for a person, as in Amaru Light. The Go Platform ended it as failed ([0063](../../03%20Decisions/0063-terminal-execution-aggregation-and-failure-drain.md)). Which one Runtime keeps is [open](../../03%20Decisions/OPEN_QUESTIONS.md#q90-a-failed-step-without-a-path-in-runtime).
+- **`retryStep`** runs a Step again that stopped in one of these two ways, as a new attempt of the same visit. The old one stays in `listStepAttempts`.
+- **A project with an Execution that is not over** cannot be deleted. The ones that are over go with it.
+- **Texts are cut** to what the contract has room for when they are read. The database has them whole.
+
+The [domain model](../../90%20Reference/Go%20Platform/DOMAIN_MODEL.md#52-step-execution) of the Go Platform has fewer changes of state. A graph of Runtime needs these too: a join goes from `pending` to `succeeded`, a terminal Step from `queued` to `succeeded`, an answer of a person ends `awaiting_approval`, and an Execution that starts with a question goes from `queued` to `waiting`.
 
 ## Checks of what Runtime needs
 
