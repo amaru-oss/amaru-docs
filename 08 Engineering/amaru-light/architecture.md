@@ -388,7 +388,8 @@ AWAITING_REVIEW -> PUBLISHING (a stacked ticket one of whose parents moved or
                    `src/lifecycle/review.rs`; the workflow step that waits
                    does it, if the ticket has a run, see "Workflows")
 QUEUED -> WAITING (a dependency has no pull request yet, or the dependencies'
-                   pull requests conflict with each other) -> QUEUED
+                   pull requests conflict with each other and the agent could
+                   not merge them) -> QUEUED
 any state -> BLOCKED (reason posted on the issue) | CANCELLED (issue closed)
 ```
 
@@ -662,12 +663,37 @@ that comes back from a terminal state builds the branch again if it is
 gone before its worktree is made, and rebases its branch `--onto` the new
 tip from the old one at once.
 
-Parents that conflict with each other leave a ticket without a worktree
-`WAITING`, and a published one with its pull request as it is and a
-`STACK_CONFLICT` event; neither is tried again until one of their tips
-moves, and no agent turn is spent on such a conflict. A ticket is stacked
-when it is prepared, and on a workflow the step that waits for the review
-runs this refresh (see "Project workflows").
+Parents that merge cleanly are merged in the clone, without a worktree. When
+one conflicts with an earlier one, the daemon runs a real `git merge` in a
+temporary worktree, `<repo>/merges/ticket-<id>`, outside the tickets' worktrees
+and without the clone's hooks (`Job::merge_all` in `src/lifecycle/stack.rs`,
+`src/worktree/integration.rs`). Git first replays the resolutions it remembers
+(`git rerere`, which `sync` turns on for the clone and keeps for a year). When
+conflicts are left, the agent gets one turn there, in a session of its own,
+with the prompt `prompts/merge_parents.md`, which names branches and issues
+only. The merge counts only when it is finished, is a merge of exactly the two
+expected commits, and leaves no conflict markers in the files that conflicted;
+the daemon commits it again under its own message. `PARENTS_MERGED` names the
+parents, the files and who resolved them (`memory` or `agent`). The worktree is
+removed when the merge ends, and when the ticket's integration branch is
+dropped, for a daemon that stopped during the turn.
+
+What any turn would refuse (an account the project may not use, an
+`attribution` login that does not exist, remotes that cannot be set) is checked
+before the merge turn and blocks the ticket. A merge turn that runs out of time
+or writes no result is recorded as `MERGE_TURN_FAILED` and leaves the merge
+unresolved. Unresolved parents, and a parent that conflicts with the base
+itself, which its own ticket has to rebase and which gets no turn, leave a
+ticket without a worktree `WAITING`, and a published one with its pull request
+as it is and a `STACK_CONFLICT` event; neither is tried again until one of
+their tips moves. A ticket is stacked when it is prepared, and on a workflow
+the step that waits for the review runs this refresh (see "Project workflows").
+
+Remembering resolutions applies to every worktree of the clone. A rebase that
+Git resolved from memory still stops, and the daemon never continues it.
+Cherry-picks run without `rerere`, since a replayed resolution leaves nothing
+unmerged and would be read as an empty commit. A wrong resolution is replayed
+until someone runs `git rerere forget` in the clone.
 
 Takeover works on a bot-owned branch and opens its own pull request. Its
 body supersedes the original (`ImplementationData::supersedes`); a takeover
