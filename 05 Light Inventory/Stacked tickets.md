@@ -26,7 +26,7 @@ Starts a ticket on the branches of the tickets it depends on, and moves it when 
 
 ## Current behavior
 
-One parent: the branch starts there. Several: an integration branch joins them and is rebuilt each time. Parents that conflict make the ticket wait without using a turn.
+One parent: the branch starts there. Several: an integration branch joins them and is rebuilt each time. When two parents conflict, Git replays a resolution it remembers, or the agent gets one turn to merge them; the ticket waits when they stay unresolved.
 
 ## Rationale
 
