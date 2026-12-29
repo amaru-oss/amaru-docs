@@ -674,15 +674,18 @@ with the prompt `prompts/merge_parents.md`, which names branches and issues
 only. The merge counts only when it is finished, is a merge of exactly the two
 expected commits, and leaves no conflict markers in the files that conflicted;
 the daemon commits it again under its own message. `PARENTS_MERGED` names the
-parents, the files and who resolved them (`memory` or `agent`). The worktree is
+parents, the files and who resolved them (`memory` or `agent`). A merge that the
+agent committed counts also when it did not report it as `done`; the event then
+has its `status` and `summary` too, and the timeline shows them. The worktree is
 removed when the merge ends, and when the ticket's integration branch is
 dropped, for a daemon that stopped during the turn.
 
 What any turn would refuse (an account the project may not use, an
 `attribution` login that does not exist, remotes that cannot be set) is checked
 before the merge turn and blocks the ticket. A merge turn that runs out of time
-or writes no result is recorded as `MERGE_TURN_FAILED` and leaves the merge
-unresolved. Unresolved parents, and a parent that conflicts with the base
+or writes no result, and did not finish the merge, is recorded as
+`MERGE_TURN_FAILED` and leaves the merge unresolved. Other errors, such as a
+signed-out agent, are handled as in any turn. Unresolved parents, and a parent that conflicts with the base
 itself, which its own ticket has to rebase and which gets no turn, leave a
 ticket without a worktree `WAITING`, and a published one with its pull request
 as it is and a `STACK_CONFLICT` event; neither is tried again until one of
@@ -693,7 +696,9 @@ Remembering resolutions applies to every worktree of the clone. A rebase that
 Git resolved from memory still stops, and the daemon never continues it.
 Cherry-picks run without `rerere`, since a replayed resolution leaves nothing
 unmerged and would be read as an empty commit. A wrong resolution is replayed
-until someone runs `git rerere forget` in the clone.
+until someone runs `git rerere forget` in the clone. Git remembers only
+conflicts with text markers: a file that one side deleted, or a binary one,
+costs a merge turn each time the integration branch is built.
 
 Takeover works on a bot-owned branch and opens its own pull request. Its
 body supersedes the original (`ImplementationData::supersedes`); a takeover
