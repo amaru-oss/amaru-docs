@@ -193,6 +193,8 @@ A Host works on an attempt while it has a Lease of it ([0044](../../03%20Decisio
 - **Its time is checked with each use.** A Lease that is out of time is over, also before anything has ended it, and also when the clock goes back later. A renewal never makes it shorter.
 - **A result without the current Lease changes nothing.** It is kept in `stale_results`, with its Host and number, because what it tells of can have happened. The same result again from the last holder is answered as known, for a Host that did not hear the first answer. A result under a Lease that was never given out is refused and not kept.
 - **When a Host is lost**, an attempt that did not start goes back to wait for a Host. One that ran becomes `interrupted` and waits for a person, as nobody knows how far it came.
+- **A Step can have a deadline.** It is set on the Lease when the Host starts, and renewing does not move it. An attempt that passes it becomes `timed_out` and waits for a person.
+- **Runtime looks every second** for Leases and deadlines that passed (`scheduler/sweep.rs`). The times are in the database, so those that passed while Runtime was off are found on the first look, and each counts once. A problem is logged once, not on each look.
 - **After a restart** all Leases of this machine end at once, whatever time they had left: its processes are gone. Those of a remote Host stay. An Execution that cannot be read is logged, and the start goes on.
 
 ## Checks of what Runtime needs
