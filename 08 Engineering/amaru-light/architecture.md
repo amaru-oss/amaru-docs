@@ -1700,7 +1700,7 @@ The page hears of each change through the `notifications`
 | `login.rs`, `setup.rs`, `install.rs` | Signing agent CLIs in, running their setup steps, installing them |
 | `init.rs` | Process 1 in a container: reaping orphaned processes |
 | `testing.rs` | Test doubles: an in-memory forge, a scripted agent CLI and local Git remotes |
-| `forge/` (crate `amaru-forge`) | GitHub issues and pull requests through `gh`, Jira issues through `HttpClient`, their wiki markup turned into Markdown; the issue providers. It knows nothing of the daemon, which uses it as `crate::forge` |
+| `forge/` (crate `amaru-forge`) | GitHub issues and pull requests through `gh`, Jira issues through `HttpClient`, their wiki markup turned into Markdown; the issue providers. what an account may do for a project (`access.rs`), which the daemon and Runtime both ask. It knows nothing of the daemon, which uses it as `crate::forge` |
 | `plugin/` (crate `amaru-plugin`) | What a plugin file declares (`manifest.rs`), the interface it is written against (`wit/`), and the process that runs it (`sandbox.rs`) |
 | `support/` (crate `amaru-support`) | What the crates share: child processes (`process.rs`), commands that an operator follows, such as a sign-in (`terminal.rs`), the command lines of npm (`npm.rs`), HTTP through `curl` (`http.rs`: Jira, Wanaku and the test of an MCP server), the log line and locks |
 | `agent-cli/` (crate `amaru-agent-cli`) | The facts about each agent CLI. Plain data, for the daemon and Runtime |
