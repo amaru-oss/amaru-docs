@@ -22,7 +22,7 @@ Today it starts, lets its operator sign in, keeps secrets, projects, the policy,
 | `graph` | A workflow graph of the contract, and what it means |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
-| `adapters` | The log, the programs that operations run, the checks of the machine and the system's signals. Forges, trackers and the container engine come here |
+| `adapters` | The log, the programs that operations run, the checks of the machine, GitHub and the issue trackers, and the system's signals. The container engine comes here |
 | `settings` | The settings file |
 | `compose` | The only place that builds the others and connects them |
 
@@ -171,7 +171,7 @@ Not built yet: the check that the account of a profile in a workflow is for the 
 
 `getDiagnostics` and the command `amaru-runtime doctor` make the same checks. Each is one line, and when something is wrong it says what to do. The command ends with a code that is not 0 when a check failed.
 
-- **What is checked.** The state folder, the free space there and where the engine keeps its images, the database, the secrets (by the command, as Runtime does not start without their key), the container engine, and each agent driver with its accounts. Forge access and the prompt guard are `off` until Runtime uses them.
+- **What is checked.** The state folder, the free space there and where the engine keeps its images, the database, the secrets (by the command, as Runtime does not start without their key), the container engine, the sign-in to GitHub, and each agent driver with its accounts. The prompt guard is `off` until Runtime uses it. The command looks at the sign-in to GitHub only when it can read the database, as the token can be a secret.
 - **Runtime changes nothing for the command.** It opens the database only to read, without the lock of the state folder and without a migration, so it works before the first start and while Runtime runs. It makes no key file, and after a change of the key that was cut off it reads the secrets with both keys.
 - **The container engine** is asked with `info`: does it answer, does it run without root (a warning if not), and can it limit memory, processors and processes. Then Podman starts a container with those limits. It has an empty folder for its files and is asked for a program that is not there. Podman ends with 127 when it got as far as looking for the program, and with 125 or 126 when it failed before. So this needs no image and no network. Docker cannot start a container without an image, and that check is `off` there.
 - **An account** is signed in when its CLI says so at that moment, which `signedIn` of the account does not promise. Up to four are asked at the same time, for at most 20 seconds each. One that never signed in has no folder, so its CLI gets an empty one that is deleted afterwards. A CLI that does not answer is reported as that, not as signed out. In an account's own folder the CLI can write, as it does in a turn.
@@ -180,6 +180,16 @@ Not built yet: the check that the account of a profile in a workflow is for the 
 - **No secret.** What a CLI prints is never shown, and email addresses are taken out of names, as a person may pass the text on. The last line of an error of the container engine is shown.
 
 - **A stop of the command**, such as Ctrl-C, ends the programs that it asks.
+
+### What a project can reach
+
+`checkProjectAccess` asks GitHub and the issue tracker what the account may do for one project: read the repository and the one its issues are in, push to the fork or the repository, label, and ask for a review again. A bot that only reads gets one warning, with what to grant.
+
+- **One set of rules.** They are in `forge/src/access.rs`, which the daemon uses too. Runtime reaches them through the port `Forge` of its domain, with the adapter `adapters/forge.rs`.
+- **The sign-in to GitHub** is the secret `GH_TOKEN`. Without it, `gh` signs in as it does for the user that runs Runtime. Only `gh` gets the token. The sign-in to Jira is the secret that `credentialRef` of the project names. When there is none, Jira is asked without one, and the check is a warning.
+- **It costs** one to four calls to GitHub and one to Jira. Each may take 20 seconds on GitHub. Runtime never asks on its own. `getDiagnostics`, and `getSetup` until the setup is done, make one call: who the account is.
+- **It is asked once for a key.** The answer is stored like that of every other command, although nothing else changes.
+- **`access` of a project** is the last check, until the next start. A check of older settings is not shown.
 
 ### First setup
 
