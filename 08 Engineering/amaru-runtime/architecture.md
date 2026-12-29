@@ -22,7 +22,7 @@ Today it starts, lets its operator sign in, keeps secrets, projects, the policy,
 | `graph` | A workflow graph of the contract, and what it means |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
-| `adapters` | The log, the programs that operations run and the system's signals. Forges, trackers and the container engine come here |
+| `adapters` | The log, the programs that operations run, the checks of the machine and the system's signals. Forges, trackers and the container engine come here |
 | `settings` | The settings file |
 | `compose` | The only place that builds the others and connects them |
 
@@ -149,7 +149,7 @@ Both are operations too, with what is said above. They run the agent CLI of the 
 - **What the operator types is never stored.** It goes to the program, and the output hides it, but not a line of less than 4 characters: that is a choice in a menu, and hiding each `1` would leave nothing to read. Sending input is not a command with an `idempotencyKey`, as a digest of a short code would tell the code.
 - **A sign-in that went well is checked.** The CLI's own command for that has to say that someone is signed in, within 20 seconds. If not, the sign-in failed with `not_signed_in`. A CLI without such a command would be taken at its word, but every CLI that can sign in has one today.
 - **`signedIn`** is what the last operation of the account left: `yes` after a sign-in, `no` after a sign-out, and `unknown` when there was none or it failed. Runtime does not ask the CLI for each answer, so it does not see a sign-in that ran out or that someone made outside Runtime.
-- **Deleting an account** deletes its folder. It is refused while an operation runs for it. A file `accounts/<id>.deleted` is there from before the account goes until the folder is gone. When the folder could not be deleted, or Runtime was killed in between, the next start finds that file and deletes the folder. A folder without such a file stays, also when the database does not know the account: Runtime may have been started with another database.
+- **Deleting an account** deletes its folder. It is refused while an operation runs for it. A file `accounts/<id>.deleted` is there from before the account goes until the folder is gone. When the folder could not be deleted, or Runtime was killed in between, the next start finds that file and deletes the folder. A deletion that is refused takes the file away again. A folder without such a file stays, also when the database does not know the account: Runtime may have been started with another database.
 
 Not built yet: a turn that uses the sign-in of an account (R2).
 
@@ -166,6 +166,20 @@ Not built yet: a turn that uses the sign-in of an account (R2).
 - **A profile stays while a project or a published version of a workflow names it.** The tables `project_profiles` and `workflow_profiles` hold the ids. A draft holds nothing: when its profile is deleted, it has an issue.
 
 Not built yet: the check that the account of a profile in a workflow is for the project whose item runs. A shared workflow is for any project, so this is known when it runs (R2).
+
+## Checks of what Runtime needs
+
+`getDiagnostics` and the command `amaru-runtime doctor` make the same checks. Each is one line, and when something is wrong it says what to do. The command ends with a code that is not 0 when a check failed.
+
+- **What is checked.** The state folder, the free space there and where the engine keeps its images, the database, the secrets (by the command, as Runtime does not start without their key), the container engine, and each agent driver with its accounts. Forge access and the prompt guard are `off` until Runtime uses them.
+- **Runtime changes nothing for the command.** It opens the database only to read, without the lock of the state folder and without a migration, so it works before the first start and while Runtime runs. It makes no key file, and after a change of the key that was cut off it reads the secrets with both keys.
+- **The container engine** is asked with `info`: does it answer, does it run without root (a warning if not), and can it limit memory, processors and processes. Then Podman starts a container with those limits. It has an empty folder for its files and is asked for a program that is not there. Podman ends with 127 when it got as far as looking for the program, and with 125 or 126 when it failed before. So this needs no image and no network. Docker cannot start a container without an image, and that check is `off` there.
+- **An account** is signed in when its CLI says so at that moment, which `signedIn` of the account does not promise. Up to four are asked at the same time, for at most 20 seconds each. One that never signed in has no folder, so its CLI gets an empty one that is deleted afterwards. A CLI that does not answer is reported as that, not as signed out. In an account's own folder the CLI can write, as it does in a turn.
+- **A stop of Runtime** ends the checks that a request waits for.
+- **A driver that uses a cloud**, such as Claude Code with `CLAUDE_CODE_USE_VERTEX`, is always a warning, and its accounts are not asked: its status command only names the cloud, and ends well without a credential.
+- **No secret.** What a CLI prints is never shown, and email addresses are taken out of names, as a person may pass the text on. The last line of an error of the container engine is shown.
+
+Not built yet: `getSetup`, `completeSetup` and `getRuntimeInfo`.
 
 ## HTTP API
 
