@@ -184,6 +184,17 @@ An Execution is one run of a published workflow version on a ticket. It and the 
 
 The [domain model](../../90%20Reference/Go%20Platform/DOMAIN_MODEL.md#52-step-execution) of the Go Platform has fewer changes of state. A graph of Runtime needs these too: a join goes from `pending` to `succeeded`, a terminal Step from `queued` to `succeeded`, an answer of a person ends `awaiting_approval`, and an Execution that starts with a question goes from `queued` to `waiting`.
 
+## Leases
+
+A Host works on an attempt while it has a Lease of it ([0044](../../03%20Decisions/0044-restart-semantics-clarifications-from-the-m1-spike.md)). This machine is a Host too, with an id that stays, and follows the same rules as a remote one.
+
+- **The number of a Lease** rises with each Lease of the Step in an Execution, also over its attempts and visits. A Host has to name its own id and the current number to start, renew, give back or report.
+- **A Lease ends in the change that takes the attempt from its Host**: a result, a timeout, a cancel or a restart. No code can end one and forget the other.
+- **Its time is checked with each use.** A Lease that is out of time is over, also before anything has ended it, and also when the clock goes back later. A renewal never makes it shorter.
+- **A result without the current Lease changes nothing.** It is kept in `stale_results`, with its Host and number, because what it tells of can have happened. The same result again from the last holder is answered as known, for a Host that did not hear the first answer.
+- **When a Host is lost**, an attempt that did not start goes back to wait for a Host. One that ran becomes `interrupted` and waits for a person, as nobody knows how far it came.
+- **After a restart** all Leases of this machine end at once, whatever time they had left: its processes are gone. Those of a remote Host stay.
+
 ## Checks of what Runtime needs
 
 `getDiagnostics` and the command `amaru-runtime doctor` make the same checks. Each is one line, and when something is wrong it says what to do. The command ends with a code that is not 0 when a check failed.
