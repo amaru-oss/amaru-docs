@@ -11,18 +11,18 @@ source: amaru-light@2caa418e1fef57011ba386f44f86e68fd4bc6b53:runtime
 
 The program `amaru-runtime` is the crate `runtime/` of `amaru-light` ([0137](../../03%20Decisions/0137-runtime-and-host-are-built-in-the-amaru-light-repository.md)). What it will do is in [Runtime](../../01%20Products/Runtime.md). This note says what is built.
 
-Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers, accounts and profiles, installs agent CLIs, signs their accounts in, and stops. It does no work and is not released.
+Today it starts, lets its operator sign in, keeps secrets, projects, the policy, workflows, roles, resources, agent drivers, accounts and profiles, installs agent CLIs, signs their accounts in, and stops. It has the state machine of an Execution, but nothing starts one yet, so it does no work. It is not released.
 
 ## Modules
 
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers, the accounts and the profiles, the operations, how the first setup ended, the commands it did, and who may act for the operator |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers, the accounts and the profiles, the operations, the Executions, how the first setup ended, the commands it did, and who may act for the operator |
 | `graph` | A workflow graph of the contract, and what it means |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
-| `adapters` | The log, the programs that operations run, the checks of the machine and the system's signals. Forges, trackers and the container engine come here |
+| `adapters` | The log, the programs that operations run, the checks of the machine, GitHub and the issue trackers, and the system's signals. The container engine comes here |
 | `settings` | The settings file |
 | `compose` | The only place that builds the others and connects them |
 
@@ -167,11 +167,28 @@ Not built yet: a turn that uses the sign-in of an account (R2).
 
 Not built yet: the check that the account of a profile in a workflow is for the project whose item runs. A shared workflow is for any project, so this is known when it runs (R2).
 
+## Executions
+
+An Execution is one run of a published workflow version on a ticket. It and the attempts at its Steps are the only record of how far work is ([0087](../../03%20Decisions/0087-runtime-owns-durable-execution-and-restart-recovery.md)): no state of a ticket is stored.
+
+- **Two parts decide.** The planner of `amaru-workflow`, which the daemon uses too, says what follows a Step. `domain/execution.rs` says which changes of state there are, and refuses the others.
+- **A change is one transaction.** It locks the row of the Execution, takes one signal, such as "the Host has it" or "it ended so", and stores all that follows. Two Steps that end at the same moment come one after the other, so a join sees both. The `revision` goes up with each change.
+- **What it started with** is a copy in its own row: the graph, when that was published, the project's settings, and the digest of each. The workflow can be changed or deleted meanwhile. The profiles, roles and resources that the graph names are not copied yet.
+- **Its state** is calculated from the attempts and stored to find it by. It is `running` while a Host has a Step or can take one, and `waiting` when only a person can go on.
+- **Cancelling** ends what no Host has at once. A Step that runs is told to stop, and the Execution is over when it did; until then `stopping` is true. The same goes for the other branches when a graph reaches its end.
+- **A Step that nobody knows the end of**, `timed_out` or `interrupted`, waits for a person.
+- **A Step that ended in a way that no edge takes** makes the Execution wait for a person, as in Amaru Light. The Go Platform ended it as failed ([0063](../../03%20Decisions/0063-terminal-execution-aggregation-and-failure-drain.md)). Which one Runtime keeps is [open](../../03%20Decisions/OPEN_QUESTIONS.md#q90-a-failed-step-without-a-path-in-runtime).
+- **`retryStep`** runs a Step again that stopped in one of these two ways, as a new attempt of the same visit. The old one stays in `listStepAttempts`.
+- **A project with an Execution that is not over** cannot be deleted. The ones that are over go with it.
+- **Texts are cut** to what the contract has room for when they are read. The database has them whole.
+
+The [domain model](../../90%20Reference/Go%20Platform/DOMAIN_MODEL.md#52-step-execution) of the Go Platform has fewer changes of state. A graph of Runtime needs these too: a join goes from `pending` to `succeeded`, a terminal Step from `queued` to `succeeded`, an answer of a person ends `awaiting_approval`, and an Execution that starts with a question goes from `queued` to `waiting`.
+
 ## Checks of what Runtime needs
 
 `getDiagnostics` and the command `amaru-runtime doctor` make the same checks. Each is one line, and when something is wrong it says what to do. The command ends with a code that is not 0 when a check failed.
 
-- **What is checked.** The state folder, the free space there and where the engine keeps its images, the database, the secrets (by the command, as Runtime does not start without their key), the container engine, and each agent driver with its accounts. Forge access and the prompt guard are `off` until Runtime uses them.
+- **What is checked.** The state folder, the free space there and where the engine keeps its images, the database, the secrets (by the command, as Runtime does not start without their key), the container engine, the sign-in to GitHub, and each agent driver with its accounts. The prompt guard is `off` until Runtime uses it. The command looks at the sign-in to GitHub only when it can read the database, as the token can be a secret.
 - **Runtime changes nothing for the command.** It opens the database only to read, without the lock of the state folder and without a migration, so it works before the first start and while Runtime runs. It makes no key file, and after a change of the key that was cut off it reads the secrets with both keys.
 - **The container engine** is asked with `info`: does it answer, does it run without root (a warning if not), and can it limit memory, processors and processes. Then Podman starts a container with those limits. It has an empty folder for its files and is asked for a program that is not there. Podman ends with 127 when it got as far as looking for the program, and with 125 or 126 when it failed before. So this needs no image and no network. Docker cannot start a container without an image, and that check is `off` there.
 - **An account** is signed in when its CLI says so at that moment, which `signedIn` of the account does not promise. Up to four are asked at the same time, for at most 20 seconds each. One that never signed in has no folder, so its CLI gets an empty one that is deleted afterwards. A CLI that does not answer is reported as that, not as signed out. In an account's own folder the CLI can write, as it does in a turn.
@@ -180,6 +197,16 @@ Not built yet: the check that the account of a profile in a workflow is for the 
 - **No secret.** What a CLI prints is never shown, and email addresses are taken out of names, as a person may pass the text on. The last line of an error of the container engine is shown.
 
 - **A stop of the command**, such as Ctrl-C, ends the programs that it asks.
+
+### What a project can reach
+
+`checkProjectAccess` asks GitHub and the issue tracker what the account may do for one project: read the repository and the one its issues are in, push to the fork or the repository, label, and ask for a review again. A bot that only reads gets one warning, with what to grant.
+
+- **One set of rules.** They are in `forge/src/access.rs`, which the daemon uses too. Runtime reaches them through the port `Forge` of its domain, with the adapter `adapters/forge.rs`.
+- **The sign-in to GitHub** is the secret `GH_TOKEN`. Without it, `gh` signs in as it does for the user that runs Runtime. Only `gh` gets the token. The sign-in to Jira is the secret that `credentialRef` of the project names. When there is none, Jira is asked without one, and the check is a warning.
+- **It costs** one to four calls to GitHub and one to Jira. Each may take 20 seconds on GitHub. Runtime never asks on its own. `getDiagnostics`, and `getSetup` until the setup is done, make one call: who the account is.
+- **It is asked once for a key.** The answer is stored like that of every other command, although nothing else changes.
+- **`access` of a project** is the last check, until the next start. It is gone when the settings of the project change, and when any secret or the policy does. A check that was running at that moment is not kept, as it may have used the old token.
 
 ### First setup
 

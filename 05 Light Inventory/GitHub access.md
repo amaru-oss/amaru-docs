@@ -27,7 +27,7 @@ Reads and writes GitHub as a bot account, at a low cost in rate limit.
 
 ## Current behavior
 
-Goes through the `gh` command behind an interface. Unchanged answers cost nothing because of ETags. Works with GitHub Enterprise. The page can test what a project's account may do.
+Goes through the `gh` command behind an interface. Unchanged answers cost nothing because of ETags. Works with GitHub Enterprise. The page can test what a project's account may do. The rules for that are in `forge/src/access.rs`, and Runtime uses them too.
 
 ## Rationale
 
