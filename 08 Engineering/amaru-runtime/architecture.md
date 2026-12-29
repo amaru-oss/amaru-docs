@@ -43,7 +43,7 @@ That `store`, `api`, `scheduler` and `adapters` do not use each other is a rule 
 6. End the operations that the last stop cut off, as failed.
 7. Listen, 127.0.0.1:8775 by default. Amaru Light and its Wanaku use 8765 and 8080.
 8. Show a code to sign in with in the log, when nobody ever signed in.
-9. On SIGTERM or Ctrl-C, take no new connections and finish the running requests, for at most 8 seconds. `podman stop` kills after 10. The programs of operations end at the same time. Then close the database, for at most one second: a statement that waits in PostgreSQL does not hold up the stop. What was not committed is undone.
+9. On SIGTERM or Ctrl-C, take no new connections and finish the running requests, for at most 8 seconds. `podman stop` kills after 10. The programs of operations end at the same time. Then close the database, for at most one second: a statement that waits in PostgreSQL does not hold up the stop. An open transaction is undone, but a single statement that waits for a lock can still take effect later, as after a kill. At the very end Runtime waits half a second for what cannot be cancelled, such as the lookup of a host name.
 
 ## Settings
 
