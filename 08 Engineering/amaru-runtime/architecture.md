@@ -189,7 +189,7 @@ Not built yet: the check that the account of a profile in a workflow is for the 
 - **The sign-in to GitHub** is the secret `GH_TOKEN`. Without it, `gh` signs in as it does for the user that runs Runtime. Only `gh` gets the token. The sign-in to Jira is the secret that `credentialRef` of the project names. When there is none, Jira is asked without one, and the check is a warning.
 - **It costs** one to four calls to GitHub and one to Jira. Each may take 20 seconds on GitHub. Runtime never asks on its own. `getDiagnostics`, and `getSetup` until the setup is done, make one call: who the account is.
 - **It is asked once for a key.** The answer is stored like that of every other command, although nothing else changes.
-- **`access` of a project** is the last check, until the next start. A check of older settings is not shown.
+- **`access` of a project** is the last check, until the next start. It is gone when the settings of the project change, and when any secret or the policy does. A check that was running at that moment is not kept, as it may have used the old token.
 
 ### First setup
 
