@@ -197,6 +197,17 @@ A Host works on an attempt while it has a Lease of it ([0044](../../03%20Decisio
 - **Runtime looks every second** for Leases and deadlines that passed (`scheduler/sweep.rs`). The times are in the database, so those that passed while Runtime was off are found on the first look, and each counts once. A problem is logged once, not on each look.
 - **After a restart** all Leases of this machine end at once, whatever time they had left: its processes are gone. Those of a remote Host stay. An Execution that cannot be read is logged, and the start goes on.
 
+## Which Step starts next
+
+`scheduler/queue.rs` decides it from what it is given, without a store or a clock. Nothing calls it yet: no Step runs before `startExecution` exists.
+
+- **A Host has room** for a number of Steps, for processors and for memory. A Step needs a place, and what it declares of the other two.
+- **Work that began goes before work that did not.** Among what began, the Execution that came nearest to a good end goes first, counted in Steps. It keeps that place when a review sends it back: its Steps are further from the end again, but someone waits for it. A Step that it cannot come back to does not count, nor does the way out of a failure: a backport whose cherry-pick did not apply is not near its end. New work starts in the order it came.
+- **Nothing starves.** New work only starts when nothing that began is waiting for room, so what began ends. How long a new Execution waited never puts it before one that began: in Amaru Light such ageing kept checks waiting behind a long backlog.
+- **A big Step is not passed by smaller ones.** When the next Step does not fit yet, nothing after it in the order starts. The price is room that stays free for a while. A Step that goes before it and gets ready later still takes the room. That ends, as no new work starts meanwhile.
+- **What cannot start is in nobody's way:** a Step whose account is signed out or has no usage left, and one that needs more than the whole Host has.
+- **Each waiting Step has a reason** that a person can read, and that names what is missing: the account, the memory, the processors, or how many Steps go before it.
+
 ## Checks of what Runtime needs
 
 `getDiagnostics` and the command `amaru-runtime doctor` make the same checks. Each is one line, and when something is wrong it says what to do. The command ends with a code that is not 0 when a check failed.
