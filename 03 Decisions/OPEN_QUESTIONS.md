@@ -11,9 +11,16 @@ source: amaru@511de5295c202ebe12028f729f0bb59748f6c912:docs/architecture/OPEN_QU
 
 Questions that block or shape decisions are kept here permanently. Resolved questions are marked CLOSED in place and record the accepted ADR/decision; only unresolved decisions remain OPEN. Questions are never deleted. Headings keep their original text so links stay stable.
 
-**Status (2026-12-20): no unresolved architecture decisions remain. All 89 numbered entries have a recorded decision, accepted ADR or owner/delegated resolution. Remaining work described in entries is contract/schema implementation, security conformance, testing or delivery—not an unmade architecture decision. Reopen a closed decision only when new evidence demonstrates a material flaw or changed product constraint.
+**Status (2026-12-29): one unresolved decision remains, Q90. The other 89 numbered entries have a recorded decision, accepted ADR or owner/delegated resolution. Remaining work described in entries is contract/schema implementation, security conformance, testing or delivery—not an unmade architecture decision. Reopen a closed decision only when new evidence demonstrates a material flaw or changed product constraint.
 
 ## Questions
+
+### Q90. A failed Step without a path in Runtime
+
+- **Question:** a Step of an Execution ends as failed or blocked, and its graph has no edge for that. Does Runtime make the Execution wait for a person, or end it as failed?
+- **Existing decisions:** [ADR-0063](0063-terminal-execution-aggregation-and-failure-drain.md) ends it as failed and cancels the rest. It was written for the coordinator of the Go Platform, and says that rerouting or retries need a later decision. Amaru Light suspends the run, and a person can try the Step again.
+- **What the code does (2026-12-29):** Runtime does what Amaru Light does. The operation `retryStep` of the contract needs an Execution that is not over.
+- **Proposal:** wait for a person, and let a new ADR replace that part of ADR-0063 for Runtime. A graph that should fail says so with an edge to a terminal Step. **Status:** OPEN.
 
 ### Q86. Cross-ecosystem backend implementation language
 
