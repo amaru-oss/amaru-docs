@@ -84,7 +84,7 @@ lifecycle, one ticket at a time.
 | Ticket source | List, claim, comment on and label issues; dependencies | GitHub through `gh`, Jira through its REST API and `curl` (`forge/src/`) |
 | Issue provider | What a project's tracker answers without a call: the kind of its tickets, how its issues are named and linked, where they live, which account it needs, and which ticket source serves it | The project's own issues, another repository's, and Jira (`forge/src/provider.rs`) |
 | Forge | Push branches, open pull requests, read reviews and checks (through ETag-conditional GETs), reply and resolve review threads, re-request reviews | GitHub (`forge/src/github.rs`), whose API is reached through the `GitHubApi` trait; `GhCli` implements it with `gh` (`forge/src/github/api.rs`) |
-| Agent drivers | Start and resume sessions, stream events, cancel | Claude Code, Codex, IBM Bob and OpenCode (`src/agent/`) |
+| Agent drivers | Start and resume sessions, stream events, cancel | Claude Code, Codex, IBM Bob, OpenCode and oh-my-pi (`src/agent/`) |
 | Workspace | Mirror clone, one worktree per ticket, retention | Git worktrees (`src/worktree.rs`, `src/cleanup.rs`) |
 | Checks | The project's commands, with timeouts | `sh -c` (`src/checks.rs`) |
 | Store | Tickets, states, session IDs, the event log, and the settings set on the web page | SQLite (`src/db.rs`) |
@@ -139,6 +139,11 @@ stored settings again. See
 | `codex` | `codex exec --json` | `codex exec --json resume <session>` |
 | `bob` | `bob run --format stream-json --trust` | `--resume <session>` |
 | `opencode` | `opencode run --standalone --format json` | `--session <session>` |
+| `omp` | `omp --mode json`, with the prompt on stdin | `--resume <session>` |
+
+oh-my-pi (`omp`) installs with `bun`, not `npm`, which the container image does
+not have yet. It has no command that tells whether it is signed in, and the cost
+of a turn leaves out its subagents.
 
 A driver's file in `src/agent/` holds its `Driver`, which runs a turn, and
 how to read who is signed in, when the CLI says so. The facts about the CLI
@@ -205,6 +210,7 @@ when it starts, also in a running ticket.
 | `claude` | `.amaru/mcp.json` (Git-ignored, mode 0600, removed after the turn) through `--mcp-config` and `--strict-mcp-config`; `${NAME}` stays as written |
 | `codex` | `-c mcp_servers.<id>={...}`; secrets by name (`env_vars`, `env_http_headers`, `bearer_token_env_var`) |
 | `opencode` | `OPENCODE_CONFIG_CONTENT`, with `{env:NAME}` |
+| `omp` | `.omp/mcp.json` (Git-ignored, removed after the turn) and `--only-mcp` on every turn, so it never gets the servers of its own configuration. A repository that tracks its own `.omp/mcp.json` keeps it, and the servers are left out. omp itself drops browser and Exa servers without a word when it uses its own instead |
 | `bob` | none: Bob reads servers only from its own settings files, so each is left out with a reason; with Wanaku on, the gateway goes into `~/.bob/settings/mcp.json` (below) |
 
 Secret values never reach an argument, a prompt or an event: the CLI reads
@@ -337,8 +343,8 @@ keeps the session it had before that turn, if any (`GUIDANCE_TAKEN_BACK`).
 
 An account that has no usage left refuses every turn until its limit resets. The
 Claude Code and Codex drivers tell that from other failures and read the reset
-time (`src/agent/limit.rs`, `TurnResult::limited`); a limit of IBM Bob or
-OpenCode is an ordinary error. A limit is not the ticket's fault, so it is
+time (`src/agent/limit.rs`, `TurnResult::limited`); a limit of IBM Bob,
+OpenCode or oh-my-pi is an ordinary error. A limit is not the ticket's fault, so it is
 neither an error in a row nor a review round, and the ticket keeps its session:
 only a turn that did some work before the limit makes its session the ticket's.
 Guidance that a refused turn had in its prompt waits for the next turn

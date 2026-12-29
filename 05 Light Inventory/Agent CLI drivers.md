@@ -17,7 +17,7 @@ issues: ["amaru-light#329", "amaru-light#374", "amaru-light#417", "amaru-light#4
 
 ## What it does
 
-Runs Claude Code, Codex, IBM Bob and OpenCode through one interface, with sessions that resume.
+Runs Claude Code, Codex, IBM Bob, OpenCode and oh-my-pi through one interface, with sessions that resume.
 
 ## Evidence
 
