@@ -18,7 +18,7 @@ Today it starts, lets its operator sign in, keeps secrets, projects, the policy,
 | Module | Job |
 |---|---|
 | `domain` | What Runtime is about. No I/O, no framework, no other module |
-| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers, the accounts and the profiles, the operations, the commands it did, and who may act for the operator |
+| `store` | What it keeps: the state folder with its lock, the database, the secrets sealed in it, the projects, the policy, the workflows, the roles, the resources, the agent drivers, the accounts and the profiles, the operations, how the first setup ended, the commands it did, and who may act for the operator |
 | `graph` | A workflow graph of the contract, and what it means |
 | `api` | The HTTP API of `openapi/runtime.yaml` |
 | `scheduler` | The tasks of the process, and how they end |
@@ -179,7 +179,18 @@ Not built yet: the check that the account of a profile in a workflow is for the 
 - **A driver that uses a cloud**, such as Claude Code with `CLAUDE_CODE_USE_VERTEX`, is always a warning, and its accounts are not asked: its status command only names the cloud, and ends well without a credential.
 - **No secret.** What a CLI prints is never shown, and email addresses are taken out of names, as a person may pass the text on. The last line of an error of the container engine is shown.
 
-Not built yet: `getSetup`, `completeSetup` and `getRuntimeInfo`.
+- **A stop of the command**, such as Ctrl-C, ends the programs that it asks.
+
+### First setup
+
+- **It is needed** until someone finishes or skips it, or until there is a project. Whoever deletes the only project without having ended the setup needs it again.
+- **`getSetup`** makes the checks while the setup is needed, and its `problems` are the ones that failed. After that it answers at once, without problems.
+- **`completeSetup`** keeps the first end: a later one changes nothing, and is answered with the first. It does not refuse to finish while a check fails, as the operator may know better.
+- **`outcome`** is `existing`, without a time, when there is a project and nobody ended the setup.
+
+### What Runtime is
+
+`getRuntimeInfo` asks the engine with `info` and starts no container. An engine that does not answer, or cannot limit a container, is `unsupported`. `build` has the commit when the build sets `AMARU_REVISION`, as for the daemon. `mode` is always `standalone` until a Platform can manage Runtime.
 
 ## HTTP API
 
