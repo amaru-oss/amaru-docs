@@ -1155,12 +1155,22 @@ workflow agent step that names no `agent`. A ticket never escalates when it is
 terminal, when a person chose its agent or its level, or from a level it
 already left (`Effort::escalations`).
 
-The stronger agent starts a fresh session on the same branch, with its commits,
+It only moves on to another agent. A level whose implement agent is the one
+that just struggled is skipped, and when no level up to `effort.max` has
+another agent, the ticket goes to the second opinion. When the review raised
+the level and the session stayed with the agent of a lower one, the agent of
+the ticket's own level gets a fresh session first: the level stays, and the
+event has the same `from` and `to`.
+
+The next agent starts a fresh session on the same branch, with its commits,
 and with new fix rounds. What was tried is in `.amaru/handover.md`, kept out of
 the branch like the plan: why the ticket escalated, the refused report or the
 last summary, the decisions made, the failing check, the directions a person
 gave earlier, and the plan. Check output goes in only once the prompt guard has
-passed it, so `fix_checks` screens it before it escalates. The first turn whose
+passed it, so `fix_checks` screens it before it escalates. The note tells the
+agent never to reset the branch or drop commits, as some may be someone else's.
+Until the ticket has a session again, the scope, rebase, catch-up and repair
+turns also run the implement agent of its level, and get the note. The first turn whose
 prompt carries the note removes it when it ends with a report; a turn that
 fails keeps it for its retry.
 
