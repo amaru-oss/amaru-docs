@@ -846,12 +846,28 @@ prompt guard, empties `.amaru/context/` and writes what passes there, with
 the pull request a review round or guidance already fetched. A rejected
 issue blocks the ticket. A comment or referenced issue that is rejected, or
 that the guard cannot check, is left out, so that one comment cannot stop
-the work; a Jira issue's body carries its comments, so there a rejected
-comment blocks the ticket. A referenced issue that cannot be fetched is
+the work. A referenced issue that cannot be fetched is
 left out with a `CONTEXT_SKIPPED` event, and a referenced pull request is
 left out quietly. Text the guard passed once is not checked again: the
 ticket keeps its fingerprints. A ticket that adopted a pull request by its
 number has no issue: its context is the pull request and its feedback.
+
+Before the guard, `review.comments` decides whose comments on an issue are kept.
+With `trusted`, the default, these are the comments of the reporter and the
+assignees of the ticket's issue, of `review.reviewers` and of Amaru itself; with
+`anyone`, all of them. On a referenced issue the same people count, not whoever
+opened it. The ticket records once whose comments were left out
+(`ISSUE_COMMENTS_IGNORED`). A guidance turn reads the feedback of
+`review.reviewers` on the pull request, or with `anyone` everyone's; a review
+round only ever acts on that of `review.reviewers`. The review of somebody's pull
+request (`pr_review`) has no issue of its own: it reads all comments on the pull
+request, and on each issue it names those of that issue's own people.
+
+The users of another tracker are not GitHub's, so the issue provider says whom to
+trust there (`IssueProvider::trusts`). For Jira that is `jira.trusted_users` in
+place of `review.reviewers`, by user name, or account id on Jira Cloud, and
+Amaru's own comments are those of the account the token signs in as, not of
+`bot_login`.
 
 The built-in guard (the `amaru-guard` crate) is linked into the daemon: its
 ONNX classifier is loaded once at startup (`prepare_guard` in
@@ -991,17 +1007,27 @@ those after it, until the round ends: with a post, or a wait for new commits.
 After a post whose answer never came, only a review by the bot's own account,
 with the round's marker and on the same commit, counts as posted.
 
-The agents of a review go without the tokens the daemon acts with
+The agents of a ticket go without the tokens the daemon acts with
 (`src/lifecycle/secrets.rs`): `GH_TOKEN` and its variants, the token of each
 project's other tracker, and `AMARU_WEB_TOKEN`, also when the runtime's own `env`
-sets one. An MCP server that names one of them is left out of the turn. A review
+sets one. An MCP server that names one of them is left out of the turn; the GitHub
+server of the catalog uses `GITHUB_MCP_TOKEN` of its own. Two kinds of turns are
+different: one that writes tests for another repository keeps the GitHub tokens,
+as its prompt drives `gh`, and a scheduled job, whose prompt is the operator's,
+keeps them all. The project's checks run with the daemon's environment.
+
+A review
 that holds the value of a secret the daemon knows blocks the ticket instead of
 being posted, with the secret's name in `REVIEW_HELD_BACK`, and a comment that says why a review stopped leaves such a reason
-out. The known secrets are those stored on the web page, the web page's token,
+out. In everything else Amaru posts for a ticket (the pull request's
+description, comments, replies, the issue about a failed build) the value is
+replaced by `[redacted secret]`, and the ticket goes on, with a `SECRET_REDACTED`
+event that names the secret (`redact_outgoing`). The commits of an agent are not
+screened. The known secrets are those stored on the web page, the web page's token,
 and the variables of the daemon's environment and of the runtimes' `env` whose
 name ends in `TOKEN`, `KEY`, `SECRET` or `PASSWORD`, or is
-`AWS_BEARER_TOKEN_BEDROCK`. Only a value of 12 characters or more counts, and
-only as it is, not encoded or split.
+`AWS_BEARER_TOKEN_BEDROCK`. Only a value of 12 characters or more counts, as it
+is or in its usual base64 forms.
 
 The reviewers run read-only (`pr_review.access: read_only`, the default): they
 read the worktree and write only their review and its result, their own tools
