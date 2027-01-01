@@ -1129,7 +1129,12 @@ refused together with `jira` or `tickets_from`.
 - **`retry_build`** runs the failed jobs once more, with the rules and events of the
   second try on a pull request (`src/lifecycle/rerun.rs`), and waits for the result
   without a worker slot. It reports `passed`. A newer run of the same CI workflow decides
-  too. An account that may not run jobs again goes on at once.
+  too. An account that may not run jobs again goes on at once. A log that cannot be
+  read does not hold the ticket, except while there is no connection to GitHub or its
+  rate limit is used up. The ticket's text then has the log of an earlier attempt at the
+  same commit, or only the job's name and link. The agent does not fetch logs: those
+  would pass by the prompt guard. When the result of the second try gives an error that
+  does not pass, guidance from a person ends the wait and the work starts.
 - **`report_build`** opens an issue with the failed jobs, the end of their logs and,
   after a step that could not fix the build, why. It puts the step's `labels` on the
   issue; when the account may not, the ticket's history says so.
