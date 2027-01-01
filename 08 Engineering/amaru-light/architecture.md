@@ -747,6 +747,44 @@ claimed, with one request a poll for each that is not in its list. A label taken
 unnoticed. A ticket cancelled another way, as when its pull request is closed,
 does not hold its issue.
 
+### Sharing a repository between installations
+
+Several installations can work on one repository. Without more, two whose
+intakes match the same issue both work on it. With `intake.shared_claims: true`
+in the project (off by default), a ticket claims its issue on GitHub before
+anything is done for it, so before any agent turn (`src/lifecycle/claim.rs`,
+`forge/src/claim.rs`).
+
+The claim is a ref in the project's repository, `refs/amaru/claims/<name>`.
+GitHub refuses to create a ref that exists, so one installation wins. The name
+says which tracker the issue is in (`github-12`, `jira-APP-12`,
+`external-owner-name-12`, `pull_request-12`), so a Jira and a GitHub issue with
+the same number have two claims. The ref points at a commit without a parent,
+which names the installation and the time. Backports, failed builds and
+discussions make no claim.
+
+| What the ticket finds | What happens |
+| --- | --- |
+| No claim | It makes one and goes on |
+| Its own installation's claim, as after a restart | It goes on |
+| Another installation's claim | It is cancelled with "claimed by X since T"; nothing is said on the issue |
+| The account may not create refs | It is blocked: no work starts without a claim |
+
+The account needs the Write role on the repository; `amaru doctor` and the
+project's access check say when it is missing. The intake passes over the issues that have
+a claim.
+
+A ticket that is blocked or waits keeps its claim. When a ticket is finished,
+the scheduler deletes the ref, but only if this installation still holds it and
+no other unfinished ticket here is for the issue. The ref also stays when
+nothing closes the issue after the work (Jira, `tickets_from`, a ticket done
+without a pull request): it keeps the other installations off the issue until a
+person releases it.
+
+Claims do not expire, because a machine that sleeps looks like one that is
+gone. `amaru claims owner/name` lists who holds what and since when, and
+`amaru claims release owner/name github-12` deletes one.
+
 ### What a ticket works on
 
 A ticket's `number` names what its `kind` says (`Kind` in
@@ -814,6 +852,17 @@ state to the next while the ticket needs one, unless the step of a waiting
 job outranks the ticket's new step, however long that job waited: then the
 job stops at the state change, the slot goes to the waiting job, and the
 scheduler starts the ticket again at its new rank (`Job::yield_to`).
+
+The intake claims new issues only for the slots that are free
+(`Scheduler::budget`, `src/scheduler/intake.rs`): `max_parallel`, less the
+tickets that hold a slot or will soon need one. `CHECKING` counts, also when
+its checks run elsewhere, since the ticket comes back to a slot within minutes.
+`AWAITING_REVIEW`, `WAITING` and `BLOCKED` do not count, nor do tickets held
+back by a usage limit or a signed-out agent: they may wait for days. The other
+issues stay on GitHub or Jira, where every installation sees them, and are
+ranked again when a slot frees. A job that frees its place wakes the intake, and each
+intake starts one project further down the list, so that a long backlog does
+not take every slot. An issue that a person claims is never held back this way.
 
 The slots are served by step, not by arrival (`src/scheduler/slots.rs`).
 When one frees, it goes to the waiting job whose ticket is nearest done:
