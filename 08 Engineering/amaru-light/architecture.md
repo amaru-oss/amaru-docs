@@ -1517,7 +1517,11 @@ JavaScript file becomes with `componentize-qjs`
   daemon's environment. The plugin has no files, no network, no environment and
   no clock but `now`; it may use 128 MB in all, the process 1 GB
   with compiling the file, and it is killed when the step's time
-  is up.
+  is up. macOS refuses every memory limit on a process, so there the process
+  runs without the 1 GB: the plugin's 128 MB and its time still hold, but
+  compiling the file has no memory limit, and the daemon's log says so once.
+  On any other platform a refused limit stops the process. When the process
+  fails before it takes the plugin, the person gets the reason.
 - **What it can reach** (`src/plugins/gate.rs`): it asks the daemon to send a
   request to a server by the name in its manifest, and the daemon puts the
   secret in the header, takes it out of the answer, follows no redirect and
