@@ -498,6 +498,22 @@ whose thread is resolved is dropped on the next poll, so re-offering it would
 only make it vanish silently. The setting changes nothing for review bodies or
 PR comments, which have no thread state. It is `false` by default.
 
+A round that only asks for a rebase after a merge conflict does not count
+against `review.max_rounds` either: a branch on a moving base can get one after
+each push, with nobody having reviewed it. A round with a conflict and other
+feedback counts once. The rebase tries bound the rounds with only a conflict
+(`Job::require_rebase_left`). Such a round blocks the ticket when the agent gave
+up rebasing (`MAX_REBASE_TURNS` turns) on the base as it is now, or gave up
+`MAX_REBASE_GIVE_UPS` times in a row while the base moved, one give-up per push
+(`in_a_row` in `REBASE_GIVEN_UP`). The streak ends when the branch sits on its
+base again or holds the commit that was given up on, when the ticket moves to
+another base, and when a person unblocks it. A stacked ticket that gave up waits
+for its parent to move instead, and a conflict starts no round meanwhile.
+
+Each round that counts is saved with a `REVIEW_ROUND_COUNTED` event that names
+its kinds of feedback, and the block on `max_rounds` says what the rounds were
+spent on.
+
 When the pull request merges, `finish` (`src/lifecycle/review.rs`) marks the
 ticket `DONE` and, with the project setting `delete_merged_branches` (default
 on, so existing projects start deleting merged branches when they upgrade,
