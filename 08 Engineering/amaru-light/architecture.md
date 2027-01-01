@@ -715,7 +715,7 @@ A ticket enters the queue through one of four origins (`Origin` in
 | --- | --- |
 | `Manual` | Claimed by a person from the CLI or the web page |
 | `Milestone` | Picked up from a GitHub milestone |
-| `Autonomous` | Picked up by label (`intake.label`), or as a failed build (`intake.broken_builds`) |
+| `Autonomous` | Picked up by label (`intake.label`), from the project or, with `intake.fork_issues`, from its fork, or as a failed build (`intake.broken_builds`) |
 | `Adopted` | An existing pull request the daemon takes over |
 
 When an issue already has an open PR that addresses it, its ticket adopts
@@ -752,7 +752,8 @@ does not hold its issue.
 A ticket's `number` names what its `kind` says (`Kind` in
 `forge/src/issue.rs`): a GitHub issue of the project, a Jira issue (with its key
 in `key`), an issue or pull request of the `tickets_from` repository, an
-adopted pull request, or a CI run that failed. `Ticket::item()` is the issue or pull
+adopted pull request, an issue on the project's fork (`Kind::Fork`, which holds the
+fork's name), or a CI run that failed. `Ticket::item()` is the issue or pull
 request that takes the ticket's comments and labels: a failed build has none until
 an issue reports it. `Ticket::subject()` turns the two into a `Subject`,
 which names the item in logs and prompts, links it, and says how the pull
@@ -888,6 +889,78 @@ next start loads the model again.
 Started under the name `amaru-guard`, `amaru` runs the guard's command line
 (`amaru_guard::cli`). The container image has a link of that name instead of
 the separate binary, so it holds the ONNX Runtime once.
+
+### Working on the fork first
+
+A contributor to a project they do not maintain can have the work done and reviewed
+inside their fork, and send it upstream only when they decide to. Such a ticket is
+*fork-first* (`Ticket::fork_first`). Two settings make them, and both need `fork` and
+refuse `jira` and `tickets_from`:
+
+| Setting | Tickets |
+| --- | --- |
+| `promote: on_ready` | The project's own GitHub issues, worked in the fork. A claim can say otherwise (`amaru claim --promote`, `--no-promote`), and so can the page until the ticket starts |
+| `intake.fork_issues: true` | The issues of the fork too, with the same labels and assignee. They are always fork-first. The fork cannot be a configured project as well, since its issues would be claimed twice. A milestone run takes none |
+
+The ticket pins its fork when it is claimed (`push_to`). Until the promotion its pull
+request is inside that fork, so `pr_number` means nothing without `Ticket::pr_repo()`:
+`Ticket::pr()` gives both. That pull request only refers to the upstream issue (`Refs`),
+and merging it inside the fork does not end the ticket.
+It targets the fork's base branch, which Amaru brings up to date with upstream first
+(`Forge::sync_fork`; a fork whose base has commits of its own is an error), so that its
+diff is the work alone.
+
+A fork-first ticket runs the built-in **Contributor** workflow: the Default pipeline,
+plus the promotion. A project's own workflow can run it when it has a `promote` step;
+one without that step blocks the ticket.
+
+1. **Promote.** The pull request goes through its review in the fork until a person
+   presses Promote (`POST /api/tickets/{id}/promote`). A ticket stacked on one that is
+   not done is refused, and the page shows the reason.
+2. **Drafts.** The agent step `prepare_upstream` writes the description of the upstream
+   pull request, and for a fork issue also the title and body of the upstream issue. Of
+   the conversation in the fork it reads only what the project's reviewers said, after
+   the prompt guard.
+3. **Approval.** The human step `approve_promotion` shows the drafts (`HumanStep.show`
+   names the earlier outputs to show). Nothing is public upstream before it is given. A
+   rejection sends the work back to the fork with the person's reasons.
+4. **Upstream.** The system step `promote` (`src/lifecycle/promote.rs`) opens the
+   upstream issue of a fork issue, pushes the branch, opens the upstream pull request
+   from that same branch, closes the one in the fork with a note, and says so on the
+   issue. The review then goes on upstream in the same step as before, with
+   `review.max_rounds` counted from zero.
+
+The step saves the ticket after each thing it makes upstream, so a daemon that stops
+halfway goes on at the first missing piece. It finds the upstream pull request by its
+branch, the upstream issue by a mark in its body, and its own comment on the issue by
+its text, because the bot's account may be one that GitHub does not mark as a bot.
+
+When the upstream pull request merges, the fork issue is closed with a link to it. When
+it is closed without merging, the fork issue says so and stays open.
+
+The switch between the fork and upstream is part of the ticket's row, and the first step
+of a run depends on it. So a run starts only while the row is still at the version its
+job read (`Store::start_run_at`); otherwise the job gives way and the next one starts
+the right workflow.
+
+### Whose move a ticket is
+
+The page and `GET /api/tickets` say whether a ticket waits for the user or for somebody
+else. `Ticket::waiting_on` computes it and nothing stores it. The first rule that matches
+decides:
+
+1. A ticket that ended waits for nobody.
+2. One whose run has an open request for a person waits for `you`.
+3. In `AWAITING_REVIEW`, a discussion, and a ticket whose pull request is still inside
+   the fork, wait for `you`.
+4. Any other ticket in `AWAITING_REVIEW` follows the project's `review.by`: `me` is
+   `you`, and `others` (the default) is `others`.
+5. In any other state, `BLOCKED` included, it waits for nobody.
+
+`review.by` changes only what the page lists, never what the daemon does with a review.
+The list takes `waiting_on=you` or `waiting_on=others` and applies the same rules in SQL
+(`src/db/page.rs`), so a change to one has to be made in both. A store test compares
+them.
 
 ### Who the commits are by
 
@@ -1307,7 +1380,8 @@ at publish rather than failing a run into the default branch.
   which filter brought the item in. The assignment is an ordered list of rows. The
   first one whose label the item has decides, whatever the order of the item's own
   labels, then the row for any other label, then the built-in Default, Review,
-  Backport or Fix build. The label of
+  Backport or Fix build. A ticket that works on the fork first gets Contributor
+  instead of Default ([Working on the fork first](#working-on-the-fork-first)). The label of
   `intake.analyze_label` has a row that runs Analysis until the project saves
   another one for it. A row takes only a workflow that suits its item type
   (`Item::run_by`), and a workflow with rows takes no version that would not
