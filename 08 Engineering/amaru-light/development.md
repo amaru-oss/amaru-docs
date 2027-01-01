@@ -62,14 +62,25 @@ tokenizer that run in the real ONNX Runtime without the model download.
 ## Check a change
 
 ```sh
-make check          # cargo fmt --check, clippy -D warnings, cargo test
+make fmt-check      # cargo fmt --check
+make clippy         # clippy -D warnings
+make test-fast      # cargo test without the slow lifecycle:: and scheduler:: tests
 make web-check      # the web page: type check, lint, unused code, format check, tests, build
 make image-check    # build the base image and run scripts/test-image.sh in it
 ```
 
-`make check` and `make web-check` are what CI runs. Run `make image-check`
-when you change the `Containerfile`, `packaging/container-entrypoint.sh` or
-anything the image copies.
+Before a push, run `make fmt-check`, `make clippy`, `make test-fast` and the
+`lifecycle::`, `scheduler::` or `tests/serve.rs` tests related to the change, by
+name, plus `make web-check` when the page changed. For the two modules that is
+`cargo test --locked -p amaru-light --lib -- <module or test name>`.
+
+`make test-fast` leaves out the modules listed in `SLOW_TESTS` in the
+`Makefile`: their tests build real Git repositories and take most of the time of
+`make test`. CI runs every test: `make check` (`make fmt-check`, `make clippy`
+and `make test`), `make web-check` and `make itest`.
+
+Run `make image-check` when you change the `Containerfile`,
+`packaging/container-entrypoint.sh` or anything the image copies.
 
 The crates follow the lint configuration of
 [Wanaku](https://github.com/wanaku-ai/wanaku) (`clippy.toml` and
